@@ -1,0 +1,777 @@
+# CONTEXTO — tesisNNexo
+
+Documento de contexto completo del proyecto de tesis y de su antecedente,
+NewWorlds. Todo dato numérico que aparece acá fue medido o consultado
+directamente; los valores tomados de la literatura están atribuidos.
+
+Última actualización: 8 de septiembre de 2026.
+
+---
+
+# PARTE I — LA TESIS
+
+## 1. La propuesta inscrita
+
+**Título**
+
+> Convolución, atención o recurrencia: comparación de arquitecturas de redes
+> neuronales para la clasificación de señales de tránsito de exoplanetas en
+> curvas de luz plegadas
+
+**Modalidad:** Proyecto Propio. **Entrega:** diciembre de 2026.
+
+**Objetivo general**
+
+Comparar, bajo condiciones experimentales controladas, tres mecanismos de
+procesamiento de curvas de luz plegadas en fase (redes convolucionales, atención
+multi-cabezal y redes recurrentes) aplicados a la clasificación de señales de
+tránsito de exoplanetas, evaluando cada mecanismo sobre la curva completa.
+
+**Objetivos específicos**
+
+1. Construir el conjunto de datos a partir de los productos de validación de
+   datos (DV) de la misión Kepler, con KOIs confirmados como positivos y KOIs
+   identificados como falsos positivos como negativos, vinculando cada KOI con
+   su señal mediante el identificador de TCE.
+2. Implementar las tres variantes de modo que cada mecanismo se aplique de forma
+   consistente a la totalidad de la curva, vista global y vista local.
+3. Igualar entre las tres variantes la cantidad de parámetros entrenables y la
+   profundidad de la etapa de extracción de características.
+4. Construir la variante puramente convolucional con profundidad suficiente para
+   que su campo receptivo cubra la totalidad de cada vista, verificado por
+   medición directa.
+5. Entrenar las tres variantes sobre datos y particiones idénticos con varias
+   semillas aleatorias, evaluando con AUC-ROC, precisión, recall y F1, y
+   reportando media y desviación estándar.
+6. Determinar si las diferencias observadas superan la variación atribuible al
+   azar del entrenamiento.
+7. Analizar los errores de cada variante según período orbital, profundidad del
+   tránsito, radio planetario y relación señal-ruido.
+8. Documentar los resultados, positivos o negativos, y derivar recomendaciones
+   de diseño.
+
+## 2. La pregunta y por qué está abierta
+
+Los sistemas de referencia adoptan mecanismos distintos para el mismo punto de
+su arquitectura, y ninguna comparación publicada permite atribuir las
+diferencias de rendimiento a un mecanismo en particular.
+
+Hay además una tensión teórica específica con la recurrencia. Las capas
+recurrentes se emplean para modelar dependencias temporales, pero **el plegado
+en fase destruye deliberadamente el orden temporal**: cada punto de la curva
+plegada promedia observaciones de órbitas distintas, potencialmente separadas por
+años. La capa recurrente recorre entonces un eje de fase, no una secuencia
+temporal, y la justificación habitual para emplearla deja de aplicar.
+
+Existe una razón alternativa por la que recurrencia y atención podrían aportar:
+una capa convolucional observa solo una vecindad acotada, de modo que alcanzar
+contexto global exige apilar profundidad o incorporar un mecanismo que relacione
+posiciones distantes. Esa capacidad es necesaria en el dominio —una binaria
+eclipsante produce una caída principal y otra secundaria separadas por medio
+ciclo—. La pregunta es cuál de las tres vías lo resuelve mejor.
+
+## 3. Estado del arte
+
+### 3.1 Sistemas por mecanismo
+
+| Sistema | Año | Arquitectura | Entrada | Rendimiento |
+|---|---|---|---|---|
+| **AstroNet** | 2018 | CNN vista dual: 8 capas conv globales, 4 locales | Plegada 2001+201 | El fundacional. 8.793.313 parámetros. Repo archivado desde ago-2023 |
+| **AstroNet-Triage** | 2019 | CNN adaptada a TESS | Plegada | Precisión 74%, recall 97%. En el pipeline QLP oficial de TESS |
+| **AstroNet-Triage-v2** | 2023 | CNN, 5 clases | 7 representaciones, 1×5.248 | F1 0,85 |
+| **ExoMiner** | 2022 | CNN multi-rama | 1×780 | Kepler: precisión 0,99, recall 0,93, F1 0,96. Validó 301 planetas |
+| **ExoMiner++** | 2026 | CNN multi-rama ampliada | 19.560 dims + 38 escalares | TESS F1 0,94. Validó 370, catalogó 7.330 |
+| **ExoMiner++ 2.0** | 2026 | + rama de imagen diferencia | Productos DV completos | 222.000 TCEs de imágenes FFI |
+| **DART-Vetter** | 2025 | CNN simple, 5 bloques (16-256 filtros) + densa 512 | **Solo 201 bins + período + época** | 527.329 parámetros, recall ≥91% |
+| **WATSON-Net** | 2025 | CNN multi-rama | Kepler DR25 | 10 modelos calibrados, validación cruzada 10-fold |
+| **ExoNet** | 2026 | CNN + atención 8 cabezales sobre ~31 pasos comprimidos | Global 1001 + local 1001 + 8 escalares | TESS |
+| **Thomas et al.** | 2025 | CNN + BiLSTM + atención | Plegada, Kepler DR25 | F1 0,910 ± 0,008, AUC 0,984 ± 0,004. Confirmó 3 planetas. 80 ms por candidato |
+| **Hernàndez-Carnerero et al.** | 2025 | CNN + LSTM + atención aditiva | Plegada, Kepler y TESS | Ver sección 4 |
+| **Salinas et al.** | 2025 | Transformer, 4 capas de auto-atención, dim 512 | **Curva cruda** | ~37,8M parámetros. TESS FFI: AUC 0,88, F1 0,82. 214 candidatos nuevos |
+| **ExoVeil** | 2026 | Transformer encoder 6 capas | **Curva cruda** | 3,2M parámetros. Kepler: AUC 0,938. Detecta tránsitos únicos |
+
+No basados en redes neuronales: **RAVEN** (2025, árboles con gradient boosting +
+procesos gaussianos, AUC >97%, precisión 97% con recall 66%) y **LEO-Vetter**
+(2025, métricas de flujo y píxeles con umbrales pass/fail). Antes del aprendizaje
+profundo: Autovetter (2015, random forest), Robovetter (2018), SIDRA.
+
+### 3.2 Adopción real
+
+| | Estrellas GitHub | Forks | Estado |
+|---|---|---|---|
+| AstroNet (`google-research/exoplanet-ml`) | 324 | 121 | **Archivado** (10-ago-2023) |
+| ExoMiner (`nasa/ExoMiner`) | 88 | 25 | Activo, licencia NASA Open Source |
+
+Son artefactos de investigación, no productos de uso masivo. Su impacto está en
+las validaciones que produjeron, no en su base de usuarios.
+
+### 3.3 De dónde sacan el período
+
+**Ninguno lo calcula.** Todos lo heredan del pipeline oficial de la misión.
+AstroNet usa el catálogo Autovetter Q1–Q17 DR24 (20.367 TCEs con `tce_period`,
+`tce_time0bk`, `tce_duration`); ExoMiner usa los productos DV de SPOC.
+
+El pipeline de Kepler emplea **TPS** (*Transiting Planet Search*): banco de
+filtros de octava con wavelets Daubechies de 12 coeficientes, estimación de la
+densidad espectral de potencia del ruido en función del tiempo, filtro de
+blanqueado, y luego combinación de estadísticos de evento simple (SES) plegados a
+períodos de prueba entre 0,5 días y la mitad del intervalo observado. Umbral:
+**7,1σ** para declarar un TCE.
+
+TPS es estructuralmente más eficiente que BLS o TLS porque calcula el filtro
+adaptado **una sola vez** y después solo suma los SES precalculados en las
+posiciones correspondientes a cada período de prueba. BLS y TLS reevalúan el
+ajuste de plantilla en cada período.
+
+El código de TPS es abierto (`nasa/kepler-pipeline`) pero el propio repositorio
+advierte que no se espera que pueda compilarse ni ejecutarse fuera de NASA, por
+dependencias de MATLAB y restricciones de licencia.
+
+## 4. El antecedente crítico: Hernàndez-Carnerero et al. (2025)
+
+> Àlvar Hernàndez-Carnerero, Miquel Sànchez-Marrè y Juan Carlos Morales (2025).
+> *Additive Attention for Vetting Transiting Exoplanet Candidates*.
+> The Astronomical Journal, 170:21 (25 pp). DOI 10.3847/1538-3881/add2f1
+> Recibido 2024-08-13, aceptado 2025-04-07, publicado 2025-06-06.
+> UPC Barcelona (IDEAI), ICE-CSIC, IEEC.
+
+**Es el trabajo más próximo a esta tesis y debe citarse de forma central.**
+
+### 4.1 Qué investiga
+
+Dos preguntas simultáneas: si las arquitecturas basadas en LSTM son efectivas
+frente a los métodos convolucionales, y si la atención aditiva aporta. Su
+contribución declarada es el mecanismo de atención, no una comparación
+sistemática de los tres mecanismos.
+
+### 4.2 Protocolo
+
+- Kepler (vistas global y local concatenadas, 2202 pasos) y TESS (global, local y
+  secundaria más un escalar, 324 pasos).
+- Partición 80/10/10. Kepler entrenamiento: 9.683 negativos, 2.906 positivos.
+  Prueba: 1.209 negativos, 366 positivos.
+- **Ensemble de 10 modelos** por configuración, promediando la salida.
+- Entropía cruzada binaria, Adam. GPU NVIDIA GTX 1650 Ti Max-Q.
+
+### 4.3 Las cinco configuraciones
+
+| # | Modelo |
+|---|---|
+| 1 | Baseline: una capa LSTM de **1 unidad** + densa sigmoide |
+| 2 | Baseline con atención: la LSTM devuelve secuencias + atención aditiva |
+| 3 | Optimized: se agregan capas convolucionales y más unidades LSTM, sin atención |
+| 4 | Optimized con atención: convolución + LSTM + atención aditiva |
+| 5 | Astronet / AstronetVetting reimplementados |
+
+### 4.4 Resultados (Tabla 1 del paper)
+
+**Kepler**
+
+| Modelo | Accuracy | Sensibilidad | AUC |
+|---|---|---|---|
+| Baseline | 0,7676 ± 0,000 | **0,0 ± 0,000** | **0,4988 ± 0,115** |
+| Baseline con atención | 0,8584 ± 0,006 | 0,7350 ± 0,043 | 0,9009 ± 0,012 |
+| Optimized | 0,9365 ± 0,003 | 0,9016 ± 0,032 | 0,9758 ± 0,008 |
+| **Optimized con atención** | 0,9556 ± 0,003 | 0,9126 ± 0,027 | **0,9852 ± 0,007** |
+| **Astronet** | 0,9486 ± 0,003 | 0,8989 ± 0,034 | **0,9841 ± 0,008** |
+
+**TESS**
+
+| Modelo | Accuracy | Sensibilidad | AUC |
+|---|---|---|---|
+| Optimized con atención | 0,9785 ± 0,004 | 0,5208 ± 0,104 | 0,9720 ± 0,045 |
+| **AstronetVetting** | **0,9792 ± 0,004** | 0,4792 ± 0,129 | 0,9645 ± 0,050 |
+
+### 4.5 Conteos de parámetros
+
+| Modelo | Parámetros |
+|---|---|
+| Baseline con atención (Kepler / TESS) | 2.219 / 341 |
+| **AstroNet (Kepler)** | **8.793.313** |
+| **AstronetVetting (TESS)** | **2.216.593** |
+| **Mejor modelo propio (Kepler)** | **2.754.173** |
+| **Mejor modelo propio (TESS)** | **3.339.154** |
+| Transformer de Salinas et al., estimado por los autores | ~37.828.608 |
+
+Cita textual: *"AstronetVetting contains 2,216,593 trainable parameters, which is
+less than the 3,339,154 parameters our best model for TESS data contains."*
+
+### 4.6 Los cuatro hallazgos que sostienen esta tesis
+
+**a) Su mejor modelo empata con AstroNet.** AUC 0,9852 contra 0,9841 en Kepler:
+diferencia de 0,0011, siete veces menor que las desviaciones estándar reportadas.
+En TESS, AstronetVetting obtiene mejor accuracy.
+
+**b) El presupuesto de parámetros no está controlado y varía de forma dispar.**
+En Kepler su modelo usa un tercio de los de AstroNet (2.754.173 vs 8.793.313); en
+TESS usa un 50,64% más que AstronetVetting. Esa disparidad impide atribuir las
+diferencias al mecanismo.
+
+**c) Una LSTM aislada fracasa por completo.** El Baseline alcanza AUC 0,4988 con
+sensibilidad 0,0: clasifica todo como negativo. Azar puro. Todo el rendimiento
+aparece cuando se agregan las capas convolucionales.
+
+**d) La recurrencia cuesta caro en tiempo.** AstroNet requiere 5 s por época y
+AstronetVetting 2 s; los modelos con LSTM requieren 79 s (Kepler) y 42 s (TESS):
+entre 16 y 21 veces más. Los autores lo atribuyen explícitamente a las capas
+recurrentes.
+
+### 4.7 Qué no resuelve
+
+1. No controla el presupuesto de parámetros; declaran explícitamente que no
+   buscaban máxima precisión.
+2. No construye una variante puramente convolucional propia: su única referencia
+   sin recurrencia es la reimplementación de AstroNet, que difiere en muchos
+   aspectos además de la ausencia de recurrencia.
+3. La atención se superpone a la recurrencia, nunca se contrastan como
+   alternativas excluyentes.
+
+**Esos tres puntos delimitan el aporte de esta tesis.**
+
+## 5. Diseño experimental
+
+### 5.1 Las tres variantes
+
+Comparten una etapa convolucional inicial idéntica y difieren únicamente en el
+mecanismo que integra el contexto de la curva:
+
+| Variante | Mecanismo | Referencia |
+|---|---|---|
+| `conv` | Profundidad convolucional | AstroNet, ExoMiner, DART-Vetter |
+| `attention` | Atención multi-cabezal | ExoNet |
+| `recurrence` | BiLSTM | Hernàndez-Carnerero, Thomas et al. |
+
+Cada mecanismo se aplica a **ambas vistas**, global y local, no solo a una.
+
+### 5.2 Controles
+
+- **Parámetros entrenables igualados** entre las tres variantes, con tolerancia
+  declarada (el ancho de capa es entero, no se cae exacto en el presupuesto).
+- **Profundidad de la etapa de extracción igualada.**
+- **Campo receptivo verificado por medición directa** en la variante
+  convolucional: debe cubrir la totalidad de cada vista.
+- **Varias semillas por variante**, reportando media y desviación estándar.
+- **Contraste contra el ruido**: una diferencia solo cuenta si supera la
+  variación entre corridas.
+
+### 5.3 El presupuesto no se optimiza
+
+La cantidad de parámetros es una **restricción del experimento**, no una variable
+a ajustar. Queda fuera del espacio de búsqueda de Optuna: el optimizador propone
+la forma (learning rate, dropout, kernels, número de capas) y `budget.py` despeja
+el ancho de capa que hace caer el conteo dentro del presupuesto. Ninguna
+configuración inválida llega a evaluarse.
+
+### 5.4 Óptimo por variante, mismo presupuesto de búsqueda
+
+Cada arquitectura recibe su propia búsqueda de hiperparámetros, con idéntico
+número de pruebas e idénticos rangos. Cada variante compite en su mejor forma y
+la equivalencia del esfuerzo de ajuste queda declarada y es verificable.
+
+## 6. Los datos
+
+### 6.1 Qué son DV y DVT
+
+**DV** (*Data Validation*) es el módulo del pipeline de Kepler que analiza en
+detalle cada TCE detectado por TPS: le ajusta un modelo de tránsito, corre los
+diagnósticos y busca planetas adicionales en la misma estrella. Produce varios
+productos: informes PDF, XML con los parámetros, y **DVT** (*DV Time Series*), el
+único con los datos numéricos.
+
+**Estructura de un archivo DVT** (uno por estrella):
+
+```
+kplr001293031_dvt.fits
+├── PRIMARY          metadatos de la estrella (Teff, logg, radio, magnitud)
+├── TCE_1            una extensión por cada señal detectada
+├── TCE_2
+├── TCE_3
+└── Statistics
+```
+
+Cada extensión TCE tiene **71.427 filas**, una por medición de Kepler durante los
+cuatro años, a cadencia de 29,4 minutos. Su cabecera trae `TPERIOD`, `TEPOCH`,
+`TDUR`, `TDEPTH`, `TSNR`, `PRADIUS`.
+
+**Columnas:**
+
+| Columna | Contenido |
+|---|---|
+| `TIME` | Momento de cada medición, en días |
+| **`PHASE`** | **Fase respecto del centro del tránsito, en días** |
+| `LC_INIT` | Flujo unido por trimestres, sin blanquear |
+| `LC_WHITE` | Flujo blanqueado por el filtro de TPS |
+| **`LC_DETREND`** | **Flujo con detrending por mediana** — el que se usa |
+| `MODEL_INIT` | El modelo de tránsito ajustado por NASA |
+| `CADENCENO`, `TIMECORR`, `LC_INIT_ERR` | Índices y correcciones |
+
+De las 71.427 filas, unas 64.453 tienen flujo válido (~10% son huecos: modos
+seguros, ventanas de transmisión, impactos de rayos cósmicos).
+
+### 6.2 Por qué NO se usa MODEL_INIT
+
+Medido sobre KIC 1293031, TCE_1:
+
+| | `LC_DETREND` | `MODEL_INIT` |
+|---|---|---|
+| Valores distintos | 64.423 | 2.506 |
+| Dispersión fuera del tránsito | 198 ppm | **0 ppm** |
+
+`MODEL_INIT` es una función matemática, no una medición: dispersión exactamente
+cero. Y DV le ajusta un modelo a **todo** TCE, sea planeta o no, de modo que se ve
+igual de limpio en ambas clases. Entrenar con esa columna sería darle a la red la
+conclusión de NASA en lugar del dato.
+
+### 6.3 Por qué el plegado es indispensable
+
+Medido en la misma estrella:
+
+```
+ruido por punto : 198 ppm
+tránsito        :   8 ppm
+```
+
+**Un tránsito individual está 25 veces por debajo del ruido.** Hay 1.393 puntos
+dentro de tránsito repartidos entre las órbitas; al plegarlos, el ruido baja por
+√1393 ≈ 37 y la señal emerge.
+
+### 6.4 Criterios de selección del catálogo
+
+**Positivos:** KOIs con disposición CONFIRMED.
+
+**Negativos:** KOIs FALSE POSITIVE cuya causa sea **discriminable desde la curva**
+— bandera `koi_fpflag_nt` (no parece tránsito) o `koi_fpflag_ss` (eclipse
+estelar).
+
+Se excluyen los que solo tienen `koi_fpflag_co` (centroide) o `koi_fpflag_ec`
+(efeméride): son **tránsitos reales de estrellas vecinas**, indistinguibles de un
+planeta en el flujo plegado. Discriminarlos exige centroides o imágenes
+diferencia, que este trabajo no utiliza. Incluirlos pondría un techo al
+rendimiento de las tres variantes por igual, comprimiendo las diferencias que el
+experimento busca medir.
+
+**Vínculo KOI ↔ señal:** `koi_tce_plnt_num` indica la extensión `TCE_<n>` del
+archivo DVT. Los KOIs sin ese valor no son cruzables y quedan fuera.
+
+### 6.5 Números del catálogo (consultados al NEA)
+
+```
+KOIs totales en cumulative        9.564
+  CONFIRMED                       2.748   (1.975 estrellas)
+  FALSE POSITIVE                  4.839   (4.713 estrellas)
+  CANDIDATE                       1.977   (no se usan)
+
+Falsos positivos por causa (banderas no excluyentes):
+  eclipse estelar (ss)            2.210   45,7%
+  desplazamiento de centroide (co) 1.889   39,0%
+  no parece tránsito (nt)         1.526   31,5%
+  contaminación por efeméride (ec) 1.148   23,7%
+
+  DISCRIMINABLES desde la curva   3.720   76,9%
+  NO discriminables               1.119   23,1%
+```
+
+**Catálogo final tras exigir `koi_tce_plnt_num`:**
+
+```
+positivos   2.737   (se pierden 11)
+negativos   3.543   (se pierden 177)
+TOTAL       6.280 KOIs sobre 5.426 estrellas   |  razón neg:pos = 1,29
+```
+
+Composición de los negativos: binaria 1.447; ruido 968; binaria+centroide 349;
+binaria+centroide+efeméride 326; ruido+centroide+efeméride 160; ruido+centroide
+134; ruido+efeméride 85; binaria+efeméride 64; el resto marginal.
+
+### 6.6 Configuración de plegado
+
+| | |
+|---|---|
+| Vista global | **2001 bins** (como AstroNet y Hernàndez-Carnerero) |
+| Vista local | **201 bins** |
+| Columna de flujo | **`LC_DETREND`** |
+| Entrada total | 2.202 valores por muestra |
+| Volumen estimado | ~55 MB para las 6.280 muestras |
+
+Pendiente de fijar: el **ancho de la ventana local** (ExoNet usa ±2,5 duraciones;
+NewWorlds usaba ±3). Se replicará el criterio de AstroNet, a verificar en su
+paper.
+
+### 6.7 Estado de la descarga
+
+Al 8 de septiembre de 2026, primera mitad completada:
+
+```
+estrellas procesadas      2.709
+con DVT descargado        2.454   (90,6%)
+sin DVT en MAST             255   ( 9,4%)
+volumen                    50,2 GB
+tiempo                      4,08 h
+KOIs recuperables          2.832   (1.188 positivos, 1.644 negativos)
+PENDIENTES                 2.717 estrellas
+```
+
+Destino: `D:\tesisNNexo\dv\`, disco externo de 1 TB (380 GB libres). Los DVT se
+guardan en subcarpetas por millar. El estado de cada estrella queda en
+`_indice.json`, que hace el proceso idempotente: reejecutar retoma donde quedó.
+
+Proyección para la segunda mitad: ~4 h y ~50 GB más.
+
+## 7. Estructura del repositorio
+
+Ver `docs/estructura_repositorio.docx` para el detalle completo. Resumen:
+
+```
+tesisNNexo/
+├── src/tesisnnexo/
+│   ├── data/{dv_download,koi_tce,fold}.py
+│   ├── models/{backbone,blocks,build}.py
+│   ├── budget.py          nivelación de parámetros
+│   ├── receptive.py       medición del campo receptivo
+│   ├── train.py           una corrida = config + semilla
+│   └── analysis/{aggregate,significance,errors}.py
+├── configs/{base,conv,attention,recurrence}.yaml
+├── data/{raw,dv,folded}/
+├── sweeps/study.db        exploración con Optuna
+├── runs/
+│   ├── index.csv          registro acumulado de todas las corridas
+│   ├── final/             modelos definitivos (SÍ versionados)
+│   └── <variante>/<fecha>_<etiqueta>/seed<n>/
+├── scripts/{01_build_dataset,02_match_budget,03_run_all}.py
+├── docs/
+└── tests/
+```
+
+**Criterio de organización:** un solo camino de código, de modo que las variantes
+no puedan diferir en nada que no declare su configuración. Los tres YAML puestos
+lado a lado son la evidencia de que el control experimental existió.
+
+**Exploración vs experimento final.** La búsqueda de hiperparámetros vive en
+`sweeps/` como un único archivo SQLite de Optuna; `runs/` contiene solo el
+experimento final. Mezclarlos generaría decenas de carpetas por variante.
+
+**Etiquetas.** `runs/<variante>/<fecha>_<etiqueta>/seed<n>/`. La etiqueta nombra
+una tanda (`base`, `lr-ajustado`, `budget-400k`); la semilla identifica la
+repetición dentro de la tanda. Nada se sobrescribe al reentrenar.
+
+**Versionado.** Se versiona el código, las configuraciones, `runs/index.csv`, los
+`metrics.json` y `config.yaml` de cada corrida, `sweeps/study.db` y todo
+`runs/final/`. Quedan fuera los DVT, las curvas plegadas, los pesos de desarrollo
+y las figuras. La regla `!runs/final/**` va **al final** del `.gitignore` para
+prevalecer sobre `*.pth`.
+
+Límites de GitHub: 100 MiB por archivo (bloqueo), repositorio ideal bajo 1 GB,
+recomendado bajo 5 GB. Con ~1,5 MB por modelo y ~22 MB por tanda de 15 corridas,
+el margen es amplio.
+
+## 8. Estado actual y pendientes
+
+**Hecho**
+
+- Esqueleto del repositorio completo, con `.gitignore` verificado archivo por
+  archivo.
+- `docs/estructura_repositorio.docx` y su generador.
+- `src/tesisnnexo/data/koi_tce.py` — catálogo construido: `data/raw/catalogo.csv`.
+- `src/tesisnnexo/data/dv_download.py` — descarga por lotes, idempotente.
+- `scripts/01_build_dataset.py` — orquestador con inhibición de suspensión.
+- Primera mitad de la descarga: 2.454 estrellas, 50,2 GB.
+
+**Pendiente inmediato**
+
+- Segunda mitad de la descarga (2.717 estrellas).
+- `fold.py`: extraer `PHASE` y `LC_DETREND`, normalizar por `TPERIOD`, binear a
+  2001 y 201. Fijar el ancho de la ventana local.
+- Definir la estructura de las tres redes (bloquea `models/`, `configs/` y
+  `budget.py`).
+
+**Pendiente posterior**
+
+- `budget.py` y `receptive.py`, con sus verificaciones.
+- Búsqueda de hiperparámetros por variante en `sweeps/`.
+- Entrenamiento con múltiples semillas y análisis.
+
+---
+
+# PARTE II — NEWWORLDS (ANTECEDENTE)
+
+## 9. Qué es
+
+Sistema propio de detección y clasificación de tránsitos exoplanetarios,
+desarrollado desde mayo de 2026. Es el que motiva la tesis: usa **recurrencia sin
+atención**, una combinación que ningún trabajo de referencia emplea.
+
+Repositorio: `NewWorlds/`, 28 commits, ramas `master` y `experimental`
+sincronizadas con `origin`.
+
+## 10. Los dos pipelines
+
+**Pipeline A — curvas crudas.** BiLSTM sobre 4.000 puntos remuestreados.
+Abandonado: el remuestreo de 64.706 a 4.000 puntos (factor 16,2×) reduce un
+tránsito de 7,1 puntos a **0,44 puntos**, borrando la señal. AUC 0,536, azar puro.
+No es una línea base válida.
+
+**Pipeline B — curvas plegadas.** El que está en producción.
+
+```
+download.py        catálogo desde NEA + Berger+2020 (Vizier) + Slawson+2011 (EBs)
+preprocess.py      descarga FITS vía lightkurve, flatten(401), normaliza, clip 5σ
+preprocess_fold.py plegado: positivos con efeméride del catálogo, negativos con BLS/TLS
+train_fold.py      entrena FoldedTransitClassifier
+predict.py         inferencia, soporta --kic y --tic
+```
+
+## 11. Arquitectura en producción
+
+`FoldedTransitClassifier`, configuración Trial #85 de la búsqueda Optuna:
+
+```
+Entradas:  vista global (200 bins) · rasgo de forma (1 escalar) · vista local (61 bins)
+
+Rama global:  Conv1d(1→8, k=7) + ReLU + MaxPool   → 100
+              Conv1d(8→64, k=3) + ReLU + MaxPool  →  50
+              BiLSTM(64, 2 capas, bidireccional)  → 128
+
+Rama local:   Conv1d(1→8, k=7) + ReLU + MaxPool   →  30
+              Conv1d(8→64, k=3) + ReLU + MaxPool  →  15
+              Flatten(960) + Linear(→32) + ReLU   →  32
+
+Fusión:       concat[128 | 1 | 32] = 161
+              Dropout(0,0715) + Linear(161→1)  →  logit
+```
+
+**Hiperparámetros:** hidden_size 64, 2 capas LSTM, conv 8→64, kernels 7 y 3,
+dropout de cabeza 0,0715, dropout interno del LSTM 0,3002, lr 0,0015288,
+weight_decay 5,943e-07, batch_size 16.
+
+**Distribución de los 200.130 parámetros:**
+
+| Bloque | Parámetros | % |
+|---|---|---|
+| **BiLSTM** | 165.888 | **82,9%** |
+| `fc_local` | 30.752 | 15,4% |
+| Conv global | 1.664 | 0,8% |
+| Conv local | 1.664 | 0,8% |
+| Clasificador | 162 | 0,1% |
+
+**Campo receptivo medido:** cada posición de la salida convolucional abarca
+**16 de los 200 bins (8%)**. Medido por impulso: un delta en el bin 100 afecta 4
+de las 50 posiciones de salida.
+
+## 12. Resultados
+
+Conjunto de prueba: 730 muestras (423 positivos, 307 negativos), umbral 0,5.
+
+| Métrica | Valor |
+|---|---|
+| AUC-ROC | **0,9458** |
+| Precisión | 0,8876 (387 de 436) |
+| Recall | 0,9149 (387 de 423) |
+| F1 | 0,9010 |
+| Exactitud | 0,8836 |
+
+**Dataset:** 4.758 muestras plegadas sobre 1.973 estrellas anfitrionas
+confirmadas de Kepler, todos los tipos espectrales (Teff 2703–9565 K).
+`data/processed/` tiene 4.293 curvas crudas. **Cero datos de TESS**: el
+entrenamiento es 100% Kepler; TESS solo aparece en `predict.py` vía `--tic`, y
+esa transferencia nunca se midió sistemáticamente.
+
+## 13. Hallazgos y lecciones
+
+**El bug de normalización (20-may).** La normalización robusta se aplicaba en
+momentos distintos en entrenamiento e inferencia, produciendo escalas ~16 veces
+distintas. El modelo entrenaba con la señal comprimida y predecía con la
+expandida. Tras el fix, ambos caminos producen valores bit-idénticos.
+
+**Multi-planeta.** Un `drop_duplicates` colapsaba los sistemas multi-planeta,
+asignando parámetros del KOI equivocado. Afectaba al 27,9% del dataset. Al
+corregirlo, los positivos pasaron de 678 a 983.
+
+**Binarias eclipsantes entre los negativos.** 1.186 binarias entraban como
+negativos por la vía de los FP KOIs, sin pasar por el filtro de Slawson+2011.
+
+**GroupKFold por `kepid`**, indispensable para evitar fuga entre particiones en
+sistemas con varios KOIs.
+
+**Clipping asimétrico.** El clipping simétrico a 5σ descartaba los puntos más
+profundos del tránsito, es decir la señal.
+
+**Generalización por tipo estelar.** Sobre 391 planetas confirmados: gigantes
+94,8%, F 92%, G 88%, M 87,5%, K 86%. El rango es estrecho y ningún tipo colapsa.
+Los no detectados son sistemáticamente más pequeños y menos profundos en todos
+los tipos: **la limitación es la detectabilidad, no el tipo de estrella**.
+
+**Más parámetros no es mejor.** Analizando 20 trials completos de Optuna
+(23.330 a 637.890 parámetros): correlación tamaño-AUC de **−0,292**. El ganador
+(200.130) es el 15º de 20 por tamaño. Un trial de 582.210 parámetros obtuvo AUC
+0,5753, apenas mejor que azar.
+
+**Variación entre corridas: ±0,004 de AUC.** Cualquier diferencia menor a eso no
+es distinguible del ruido.
+
+## 14. Ideas descartadas
+
+| Idea | Motivo |
+|---|---|
+| Features ricos (profundidad, SNR, asimetría) | Medido A/B: ROC-AUC 0,9750 → 0,9727. Son estadísticas globales que la Conv1D+BiLSTM ya extrae |
+| Ajuste del umbral de decisión | Parche que no ataca la causa raíz ni generaliza. Criterio del proyecto: priorizar soluciones de fondo |
+| Adoptar el modelo por-KOI como producción | La verificación con TLS lo desmintió: producción detectó 4 de 5 planetas, el experimental 2 de 5 |
+| Re-centrado del tránsito posterior al plegado | La inferencia no lo hace; en un negativo el mínimo es ruido; descartaría la información de fase necesaria para eclipses secundarios |
+| TLS en modo de un solo hilo | 1 h 48 min sin completar una búsqueda |
+| Trabajar sobre curvas crudas | Los TCE de NASA son superiores a cualquier detección propia |
+| Migrar a Debian Linux | Evaluada el 17-jul por la inestabilidad de Python 3.14 sobre Windows. No ejecutada |
+
+**El experimento de plegado realista (jul).** Hipótesis: plegar los positivos con
+el período exacto del catálogo infla las métricas. El experimento con BLS sugirió
+que el modelo estaba roto (recall 8%), pero **la verificación con TLS revirtió la
+conclusión**: el modelo experimental estaba sobreajustado a folds de BLS, que la
+inferencia no usa. El hallazgo del 8% no es un resultado válido.
+
+---
+
+# PARTE III — MEDICIONES DE REFERENCIA
+
+## 15. Hardware
+
+| | |
+|---|---|
+| CPU | Intel i5-11400H, 6 núcleos / 12 hilos |
+| RAM | 15,6 GB |
+| GPU | **Ninguna** — `torch 2.11.0+cpu`, CUDA no disponible |
+| Disco C: | 237 GB, ~41 GB libres |
+| Disco D: | Externo 1 TB, 380 GB libres, NTFS, escritura a 85 MB/s |
+| WSL2 | Ubuntu 26.04 LTS, kernel 6.6.87. 12 CPUs (100% del host), 7,58 GB RAM (~49%) |
+
+**Determinismo:** en CPU, con la semilla fijada, el entrenamiento es **bit a bit
+reproducible** (verificado: misma semilla dos veces → pesos idénticos). Requiere
+sembrar `random`, `numpy` y `torch`, y los workers del DataLoader si se usan.
+
+## 16. Costos computacionales medidos
+
+**BiLSTM (hidden 64, 2 capas, bidireccional), forward:**
+
+| Pasos | Tiempo |
+|---|---|
+| 50 | 0,001 s |
+| 4.000 | 0,057 s |
+| 65.000 | 1,008 s |
+
+Escala lineal, O(L).
+
+**Entrenamiento, forward+backward, batch 16, 3.324 muestras:**
+
+| Pasos | s/batch | s/época | 30 épocas |
+|---|---|---|---|
+| 50 | 0,012 | ~0 | ~0 h |
+| 4.000 | 0,976 | 3,4 min | 1,7 h |
+| 16.000 | 2,748 | 9,5 min | 4,8 h |
+| 65.000 (extrapolado) | ~11 | ~38 min | **~19 h** |
+
+**Frontend convolucional (65.000 → 1.015 pasos) + BiLSTM:** 204.801 parámetros,
+1,27 s por batch, 4,4 min por época, **2,2 h para 30 épocas**. Nueve veces más
+rápido que la curva cruda directa, y preserva el tránsito (a diferencia del
+remuestreo por interpolación).
+
+**Inferencia sobre una curva cruda de 65.000 puntos: 21 ms.**
+
+**Atención frente a BiLSTM** (complejidad O(L²) contra O(L)):
+
+| Pasos | BiLSTM | Atención | Memoria de atención |
+|---|---|---|---|
+| 1.000 | 0,017 s | 0,010 s | — |
+| 4.000 | 0,060 s | 0,234 s | 0,5 GB |
+| 16.000 | 0,256 s | no alcanza | 8,2 GB |
+| 65.000 | 0,922 s | no alcanza | **135,2 GB** |
+
+El cruce está cerca de los 1.000 pasos. Por eso ExoNet aplica su atención sobre
+~31 pasos comprimidos, no sobre los 1.001 bins originales.
+
+**Búsqueda de período (NewWorlds):**
+
+| Método | Tiempo por estrella |
+|---|---|
+| BLS | ~0,7 s |
+| TLS rango estrecho | ~6,6 min |
+| TLS rango completo multi-pico | **>100 min, sin completar** |
+
+**Descarga de DVT desde MAST:**
+
+| | Una por una | En lotes de 12 |
+|---|---|---|
+| Consulta | 11,9 s/estrella | **1,7 s/estrella** |
+| Descarga | 4,3 s (17,8 MB a 4,2 MB/s) | igual |
+
+Mejora de 7,2×. En producción con lotes de 50: 5,0 s/estrella al inicio, 5,7 s al
+final de 4 horas.
+
+## 17. Problemas técnicos del entorno
+
+| Problema | Diagnóstico | Estado |
+|---|---|---|
+| tqdm + colorama en Python 3.14 | Falla al renderizar la barra de progreso | Resuelto con `src/progress.py` |
+| Corrupción tras ~1620 iteraciones | Fallos espurios en corridas largas; los casos fallidos funcionan al reprocesarlos aislados | Mitigado con lotes en procesos frescos |
+| torch + multiprocessing de TLS | Cargar PyTorch antes de TLS rompe el spawn en Windows (`PermissionError` WinError 5) | Resuelto separando en dos fases |
+| Workers zombie de TLS | Al interrumpir TLS, sus hijos quedan huérfanos e inmatables | Requiere reinicio del equipo. **En Linux no ocurre** (verificado en WSL) |
+| Python 3.14 usa `spawn` también en Linux | Requiere el guard `if __name__ == "__main__"` en ambos sistemas | Conocido |
+| Productos HLSP/IRIS en MAST | `lightkurve` no los lee; al fallar uno se pierde la estrella. Afecta a 9 | Identificado, sin corregir |
+| OneDrive renombra archivos en conflicto | Añade el nombre del equipo (`labels_positive-matiah.csv`), Git los ve como borrados | Detectado y restaurado |
+
+---
+
+# PARTE IV — CONVENCIONES
+
+## 18. Cómo trabajar en este proyecto
+
+**Las decisiones son del usuario.** Ante cualquier punto de decisión —elegir
+entre enfoques, cambiar el alcance, lanzar un proceso largo, fijar parámetros no
+triviales— se pregunta primero y se espera respuesta. Leer archivos, revisar
+estado y diagnosticar no requiere preguntar.
+
+**Soluciones de fondo, no parches.** Se rechazan los band-aids que no generalizan;
+se prefieren correcciones que ataquen la causa raíz.
+
+**Verificar empíricamente antes de afirmar.** Las auditorías deben comprobar los
+ítems existentes con mediciones, no solo enumerar mejoras nuevas.
+
+**Procesos largos supervisados.** Se lanzan como tareas de la sesión, no
+desacoplados, para poder detectar fallos. Permiso permanente para desactivar la
+suspensión de Windows en corridas de 3 h o más, restaurándola al terminar.
+
+**Documentar lo descartado.** La bitácora registra las ideas abandonadas con su
+justificación, para no repetir experimentos fallidos.
+
+## 19. Documentos del proyecto
+
+| Documento | Contenido |
+|---|---|
+| `tesisNNexo/CONTEXTO.md` | Este archivo |
+| `tesisNNexo/docs/estructura_repositorio.docx` | Estructura del repositorio, regenerable |
+| `NewWorlds/docs/tesis_newworlds.docx` | Documento tipo tesis de NewWorlds, 9 capítulos |
+| `NewWorlds/docs/bitacora_newworlds.docx` | Bitácora cronológica, 8 entradas |
+| `NewWorlds/docs/analisis_hernandez_carnerero_2025.md` | Análisis detallado del antecedente crítico |
+| `NewWorlds/docs/propuesta_tesis.txt` | La propuesta inscrita, texto plano |
+
+Todos los `.docx` tienen su generador en Python o JavaScript junto a ellos: se
+regeneran, no se editan a mano.
+
+## 20. Referencias bibliográficas
+
+- Shallue & Vanderburg (2018), *Identifying Exoplanets with Deep Learning*, AJ 155, 94.
+- Yu et al. (2019), AstroNet-Triage para TESS.
+- Tey et al. (2023), AstroNet-Triage-v2.
+- Valizadegan et al. (2022), *ExoMiner*, ApJ 926, 120.
+- Valizadegan et al. (2026), *ExoMiner++*, AJ.
+- ExoMiner++ 2.0 (2026), arXiv:2601.14877.
+- **Hernàndez-Carnerero, Sànchez-Marrè & Morales (2025)**, *Additive Attention for
+  Vetting Transiting Exoplanet Candidates*, AJ 170, 21. DOI 10.3847/1538-3881/add2f1.
+- Thomas et al. (2025), arXiv:2509.04793.
+- DART-Vetter (2025), arXiv:2506.05556.
+- WATSON-Net (2025), arXiv:2511.08768.
+- ExoNet (2026), arXiv:2604.15560.
+- ExoVeil (2026), arXiv:2606.02778.
+- Salinas et al. (2025), MNRAS 538, 2031.
+- RAVEN (2025), arXiv:2509.17645.
+- Twicken et al. (2016), *DR25 Transiting Planet Search*, AJ 152, 158.
+- Jenkins et al. (2010), *Overview of the Kepler Science Processing Pipeline*.
+- Kovács et al. (2002), BLS. Hippke & Heller (2019), TLS. Kreidberg (2015), batman.
+- Berger et al. (2020), catálogo Gaia-Kepler, AJ 159, 280.
+- Slawson et al. (2011), catálogo de binarias eclipsantes, AJ 142, 160.

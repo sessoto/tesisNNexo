@@ -1,0 +1,639 @@
+"""
+Genera docs/hoja_de_ruta.docx — el orden de acción de la tesis, con
+dependencias, decisiones pendientes y trazabilidad hacia los objetivos
+específicos de la propuesta inscrita.
+
+Se regenera, no se edita a mano.
+
+Uso (desde tesisNNexo/docs/):
+    python generate_roadmap.py
+"""
+import os
+from datetime import date
+
+from docx import Document
+from docx.shared import Pt, Inches, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT
+
+AZUL = RGBColor(0x1F, 0x4E, 0x79)
+GRIS = RGBColor(0x60, 0x60, 0x60)
+ROJO = RGBColor(0xB4, 0x45, 0x1F)
+VERDE = RGBColor(0x2E, 0x6B, 0x35)
+
+_MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+          "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+# ---------------------------------------------------------------- primitivas
+
+def portada(doc):
+    for _ in range(6):
+        doc.add_paragraph()
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("HOJA DE RUTA")
+    r.bold = True
+    r.font.size = Pt(26)
+    r.font.color.rgb = AZUL
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("tesisNNexo")
+    r.bold = True
+    r.font.size = Pt(20)
+
+    doc.add_paragraph()
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("Convolución, atención o recurrencia: comparación de arquitecturas "
+                  "de redes neuronales para la clasificación de señales de tránsito "
+                  "de exoplanetas en curvas de luz plegadas")
+    r.italic = True
+    r.font.size = Pt(11)
+    r.font.color.rgb = GRIS
+
+    doc.add_paragraph()
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("Orden de acción, dependencias y decisiones pendientes")
+    r.font.size = Pt(11)
+    r.font.color.rgb = GRIS
+
+    for _ in range(6):
+        doc.add_paragraph()
+    hoy = date.today()
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run(f"{hoy.day} de {_MESES[hoy.month - 1]} de {hoy.year}")
+    r.font.size = Pt(10)
+    r.font.color.rgb = GRIS
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("Entrega: diciembre de 2026")
+    r.font.size = Pt(10)
+    r.font.color.rgb = GRIS
+    doc.add_page_break()
+
+
+def h1(doc, texto):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(18)
+    p.paragraph_format.space_after = Pt(8)
+    r = p.add_run(texto)
+    r.bold = True
+    r.font.size = Pt(16)
+    r.font.color.rgb = AZUL
+
+
+def h2(doc, texto):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(12)
+    p.paragraph_format.space_after = Pt(6)
+    r = p.add_run(texto)
+    r.bold = True
+    r.font.size = Pt(12)
+
+
+def txt(doc, texto, italic=False):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_after = Pt(8)
+    r = p.add_run(texto)
+    r.font.size = Pt(10.5)
+    if italic:
+        r.italic = True
+        r.font.color.rgb = GRIS
+    return p
+
+
+def bullet(doc, texto):
+    p = doc.add_paragraph(style="List Bullet")
+    p.paragraph_format.space_after = Pt(3)
+    r = p.add_run(texto)
+    r.font.size = Pt(10.5)
+
+
+def check(doc, texto):
+    p = doc.add_paragraph()
+    p.paragraph_format.left_indent = Inches(0.25)
+    p.paragraph_format.space_after = Pt(4)
+    r = p.add_run("\u2610  ")
+    r.font.size = Pt(11)
+    r = p.add_run(texto)
+    r.font.size = Pt(10.5)
+
+
+def mono(doc, lineas):
+    for linea in lineas:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.left_indent = Inches(0.25)
+        p.paragraph_format.line_spacing = 1.15
+        r = p.add_run(linea)
+        r.font.name = "Consolas"
+        r.font.size = Pt(9)
+    doc.add_paragraph()
+
+
+def nota(doc, etiqueta, texto, color=ROJO):
+    p = doc.add_paragraph()
+    p.paragraph_format.left_indent = Inches(0.25)
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(10)
+    r = p.add_run(etiqueta + "  ")
+    r.bold = True
+    r.font.size = Pt(10.5)
+    r.font.color.rgb = color
+    r = p.add_run(texto)
+    r.font.size = Pt(10.5)
+
+
+def tabla(doc, headers, filas, anchos):
+    t = doc.add_table(rows=1, cols=len(headers))
+    t.style = "Table Grid"
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for i, h in enumerate(headers):
+        c = t.rows[0].cells[i]
+        c.text = ""
+        r = c.paragraphs[0].add_run(h)
+        r.bold = True
+        r.font.size = Pt(9.5)
+    for fila in filas:
+        cells = t.add_row().cells
+        for i, v in enumerate(fila):
+            cells[i].text = ""
+            r = cells[i].paragraphs[0].add_run(str(v))
+            r.font.size = Pt(9.5)
+    for fila in t.rows:
+        for i, c in enumerate(fila.cells):
+            c.width = Inches(anchos[i])
+    doc.add_paragraph()
+
+
+def paso(doc, numero, titulo, bloquea=None, depende=None, estado=None):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(14)
+    p.paragraph_format.space_after = Pt(2)
+    r = p.add_run(f"{numero}  ")
+    r.bold = True
+    r.font.size = Pt(12)
+    r.font.color.rgb = AZUL
+    r = p.add_run(titulo)
+    r.bold = True
+    r.font.size = Pt(12)
+    partes = []
+    if estado:
+        partes.append(estado)
+    if depende:
+        partes.append(f"depende de: {depende}")
+    if bloquea:
+        partes.append(f"bloquea: {bloquea}")
+    if partes:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(6)
+        r = p.add_run("   \u2022  ".join(partes))
+        r.font.size = Pt(9)
+        r.italic = True
+        r.font.color.rgb = GRIS
+
+
+# ---------------------------------------------------------------- documento
+
+def main():
+    doc = Document()
+    for s in doc.sections:
+        s.top_margin = s.bottom_margin = Inches(1)
+        s.left_margin = s.right_margin = Inches(1)
+    doc.styles["Normal"].font.name = "Calibri"
+    doc.styles["Normal"].font.size = Pt(10.5)
+
+    portada(doc)
+
+    # ============================================================ 1
+    h1(doc, "1. Para qué sirve este documento")
+    txt(doc,
+        "Este es el orden de acción de la tesis, no su descripción. El qué y el porqué "
+        "están en CONTEXTO.md y en la propuesta inscrita; acá está únicamente el "
+        "siguiente paso, qué lo bloquea y qué se desbloquea al terminarlo.")
+    txt(doc,
+        "Cada fase se da por cerrada solo cuando su criterio de cierre se puede "
+        "verificar. La sección 8 reúne aparte las decisiones que hay que tomar y que "
+        "no son trabajo de programación: son las que, si se posponen, detienen todo lo "
+        "que viene detrás.")
+
+    h2(doc, "Convenciones del proyecto que aplican acá")
+    bullet(doc, "Las decisiones son del usuario. Ante un punto de decisión se pregunta primero.")
+    bullet(doc, "Soluciones de fondo, no parches.")
+    bullet(doc, "Verificar empíricamente antes de afirmar.")
+    bullet(doc, "Los procesos largos se lanzan supervisados, no desacoplados.")
+    bullet(doc, "Se documenta lo descartado, con su justificación.")
+
+    # ============================================================ 2
+    doc.add_page_break()
+    h1(doc, "2. Punto de partida")
+    txt(doc, "Estado verificado al 8 de septiembre de 2026.")
+
+    h2(doc, "Terminado")
+    tabla(doc,
+          ["Componente", "Evidencia"],
+          [["Esqueleto del repositorio", ".gitignore verificado archivo por archivo"],
+           ["docs/estructura_repositorio.docx", "con su generador"],
+           ["data/koi_tce.py", "155 líneas; catálogo en disco"],
+           ["Catálogo", "6.280 KOIs sobre 5.426 estrellas (2.737 pos / 3.543 neg)"],
+           ["data/dv_download.py", "209 líneas; idempotente vía _indice.json"],
+           ["scripts/01_build_dataset.py", "79 líneas; inhibe la suspensión"],
+           ["Descarga, primera mitad", "2.454 estrellas con DVT (90,6%), 50,2 GB, 4,08 h"]],
+          [2.3, 4.2])
+
+    h2(doc, "Vacío (archivos de 0 bytes)")
+    mono(doc, [
+        "src/tesisnnexo/data/fold.py          models/backbone.py",
+        "src/tesisnnexo/budget.py             models/blocks.py",
+        "src/tesisnnexo/receptive.py          models/build.py",
+        "src/tesisnnexo/train.py              analysis/aggregate.py",
+        "configs/base.yaml                    analysis/significance.py",
+        "configs/conv.yaml                    analysis/errors.py",
+        "configs/attention.yaml               scripts/02_match_budget.py",
+        "configs/recurrence.yaml              scripts/03_run_all.py",
+        "README.md                            pyproject.toml",
+    ])
+
+    nota(doc, "SIN RESPALDO",
+         "El repositorio no tiene ningún commit. El catálogo de 6.280 KOIs, los dos "
+         "módulos que funcionan y el .gitignore verificado existen solo en el disco "
+         "local y en OneDrive, que ya provocó una vez conflictos de renombrado.")
+
+    # ============================================================ 3
+    doc.add_page_break()
+    h1(doc, "3. El camino completo, de un vistazo")
+    tabla(doc,
+          ["Fase", "Contenido", "Depende de", "Cierra cuando"],
+          [["0. Respaldo", "Repositorio remoto y primer commit", "—",
+            "git push responde sin error"],
+           ["1. Datos", "Descarga completa y plegado a 2001+201 bins", "0 (conveniente)",
+            "data/folded/ tiene 6.280 muestras"],
+           ["2. Arquitectura", "Las tres redes, presupuesto y campo receptivo", "—",
+            "las tres variantes se instancian dentro de tolerancia"],
+           ["3. Entrenamiento", "Búsqueda por variante y corridas con semillas", "1 y 2",
+            "runs/index.csv con las corridas completas"],
+           ["4. Análisis", "Agregación, significancia y errores", "3",
+            "hay una respuesta a la pregunta de tesis"],
+           ["5. Escritura", "Documento final", "4", "entrega"]],
+          [1.1, 2.3, 1.1, 2.0])
+
+    nota(doc, "CUELLO DE BOTELLA",
+         "Las fases 1 y 2 son independientes entre sí y pueden avanzar en paralelo. "
+         "La fase 2 es la más larga y la única que no puede empezarse con trabajo "
+         "mecánico: exige decidir primero la estructura de las tres redes. Conviene "
+         "atacarla antes de que la descarga termine, no después.")
+
+    # ============================================================ 4
+    doc.add_page_break()
+    h1(doc, "FASE 0 — Respaldo")
+    txt(doc, "Media hora de trabajo que elimina el riesgo más grande del proyecto.", italic=True)
+
+    paso(doc, "0.1", "Crear el repositorio remoto",
+         bloquea="0.2", estado="pendiente")
+    bullet(doc, "Privado, como NewWorlds. Puede abrirse al público al momento de la entrega.")
+    bullet(doc, "Nombre sugerido: tesisNNexo, para que coincida con la carpeta local.")
+
+    paso(doc, "0.2", "Primer commit y push",
+         depende="0.1", estado="pendiente")
+    bullet(doc, "Verificar antes que .gitignore excluye data/dv/, data/folded/ y los pesos.")
+    bullet(doc, "Confirmar que la regla !runs/final/** queda al final del archivo, "
+                "para prevalecer sobre *.pth.")
+    bullet(doc, "Se versionan: código, configuraciones, runs/index.csv, los metrics.json "
+                "y config.yaml de cada corrida, sweeps/study.db y todo runs/final/.")
+
+    paso(doc, "0.3", "Rellenar README.md y pyproject.toml",
+         estado="pendiente")
+    bullet(doc, "pyproject.toml es necesario para instalar el paquete en modo editable "
+                "y evitar el sys.path.insert que hoy usa scripts/01_build_dataset.py.")
+
+    nota(doc, "CIERRE",
+         "git push responde sin error y el repositorio remoto no contiene ningún "
+         "archivo DVT.", VERDE)
+
+    # ============================================================ 5
+    doc.add_page_break()
+    h1(doc, "FASE 1 — Datos")
+
+    paso(doc, "1.1", "Segunda mitad de la descarga",
+         bloquea="1.3", estado="pendiente")
+    bullet(doc, "2.717 estrellas. Proyección: ~4 h y ~50 GB.")
+    bullet(doc, "Requiere el disco externo D: conectado.")
+    bullet(doc, "El proceso es idempotente: retoma donde quedó, según _indice.json.")
+    bullet(doc, "Lanzar supervisado, con inhibición de suspensión, y restaurarla al terminar.")
+    mono(doc, ["python scripts/01_build_dataset.py --destino D:/tesisNNexo/dv"])
+
+    paso(doc, "1.2", "Fijar el ancho de la ventana local",
+         bloquea="1.3", estado="decisión pendiente")
+    bullet(doc, "Es la última incógnita del plegado. ExoNet usa ±2,5 duraciones; "
+                "NewWorlds usaba ±3.")
+    bullet(doc, "El plan es replicar el criterio de AstroNet: hay que verificarlo en "
+                "el paper de Shallue & Vanderburg (2018) antes de escribir fold.py.")
+
+    paso(doc, "1.3", "Escribir fold.py",
+         depende="1.1 y 1.2", bloquea="Fase 3", estado="pendiente")
+    bullet(doc, "Leer PHASE y LC_DETREND de la extensión TCE_<n> que indica koi_tce_plnt_num.")
+    bullet(doc, "Normalizar la fase por TPERIOD.")
+    bullet(doc, "Binear a 2001 bins (vista global) y 201 bins (vista local).")
+    bullet(doc, "Rellenar bins vacíos por interpolación lineal.")
+    bullet(doc, "Salida estimada: ~55 MB para las 6.280 muestras.")
+
+    nota(doc, "NO USAR",
+         "MODEL_INIT. Medido sobre KIC 1293031: dispersión fuera de tránsito de 0 ppm "
+         "exactos. Es el modelo ajustado por NASA, no una medición, y DV se lo ajusta "
+         "a todo TCE sea planeta o no.")
+
+    nota(doc, "LECCIONES DE NEWWORLDS QUE APLICAN ACÁ",
+         "El clipping simétrico a 5 sigma descarta los puntos más profundos del "
+         "tránsito, es decir la señal. Un drop_duplicates colapsa los sistemas "
+         "multi-planeta: el catálogo tiene 5.426 estrellas para 6.280 KOIs, de modo "
+         "que 854 KOIs comparten estrella con otro.")
+
+    paso(doc, "1.4", "Verificar el conjunto plegado",
+         depende="1.3", estado="pendiente")
+    bullet(doc, "Contar muestras por clase y confirmar que ninguna quedó con bins vacíos.")
+    bullet(doc, "Inspeccionar visualmente un puñado de positivos y de negativos de cada "
+                "causa (binaria, ruido) para confirmar que el tránsito emerge.")
+
+    nota(doc, "CIERRE",
+         "data/folded/ contiene 6.280 muestras de 2.202 valores, y una inspección "
+         "visual confirma que la señal es visible en los positivos.", VERDE)
+
+    # ============================================================ 6
+    doc.add_page_break()
+    h1(doc, "FASE 2 — Arquitectura")
+    txt(doc,
+        "Es el aporte central de la tesis: lo que Hernàndez-Carnerero et al. (2025) no "
+        "hicieron. Todo lo de esta fase existe para que las diferencias que se midan "
+        "después sean atribuibles al mecanismo y a nada más.")
+
+    paso(doc, "2.1", "Definir la estructura de las tres redes",
+         bloquea="2.2, 2.3, 2.4, 2.5", estado="decisión pendiente")
+    txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
+             "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
+             "para el detalle de lo que hay que decidir.")
+
+    paso(doc, "2.2", "models/backbone.py, blocks.py, build.py",
+         depende="2.1", estado="pendiente")
+    bullet(doc, "backbone.py: la etapa convolucional inicial, idéntica en las tres variantes.")
+    bullet(doc, "blocks.py: los tres mecanismos intercambiables (conv, attention, bilstm).")
+    bullet(doc, "build.py: arma el modelo leyendo la configuración, sin ramas por variante.")
+    nota(doc, "REGLA",
+         "Un solo camino de código. Si una variante necesita una excepción en train.py, "
+         "el control experimental se rompió: la diferencia dejó de estar declarada en "
+         "el YAML.")
+
+    paso(doc, "2.3", "configs/{base,conv,attention,recurrence}.yaml",
+         depende="2.1", estado="pendiente")
+    bullet(doc, "base.yaml concentra datos, protocolo y presupuesto.")
+    bullet(doc, "Los otros tres difieren únicamente en el bloque de mecanismo.")
+    txt(doc, "Los tres archivos puestos lado a lado son la evidencia de que el control "
+             "experimental existió. Deben poder mostrarse en la defensa.", italic=True)
+
+    paso(doc, "2.4", "budget.py — nivelación de parámetros",
+         depende="2.1", estado="pendiente")
+    bullet(doc, "El presupuesto es una restricción del experimento, no un hiperparámetro.")
+    bullet(doc, "Optuna propone la forma (lr, dropout, kernels, número de capas); "
+                "budget.py despeja el ancho de capa que hace caer el conteo dentro "
+                "del presupuesto.")
+    bullet(doc, "Ninguna configuración fuera de presupuesto llega a evaluarse.")
+    bullet(doc, "La tolerancia se declara: el ancho de capa es entero y no cae exacto.")
+
+    paso(doc, "2.5", "receptive.py — medición del campo receptivo",
+         depende="2.1", estado="pendiente")
+    bullet(doc, "Medición directa por impulso, como se hizo en NewWorlds: un delta en "
+                "un bin, contar cuántas posiciones de salida se ven afectadas.")
+    bullet(doc, "Criterio: la variante conv debe cubrir la totalidad de cada vista.")
+    nota(doc, "POR QUÉ IMPORTA",
+         "En NewWorlds el campo receptivo medido era de 16 de 200 bins, un 8%. Una "
+         "variante conv con ese alcance no podría relacionar la caída principal con "
+         "la secundaria de una binaria eclipsante, separadas por medio ciclo, y "
+         "perdería la comparación por una limitación de diseño y no por el mecanismo.")
+
+    paso(doc, "2.6", "scripts/02_match_budget.py",
+         depende="2.4 y 2.5", estado="pendiente")
+    bullet(doc, "Instancia las tres variantes, imprime el conteo de parámetros y el "
+                "campo receptivo medido, y falla si alguna queda fuera de tolerancia.")
+    bullet(doc, "Su salida es material directo para el capítulo de metodología.")
+
+    nota(doc, "CIERRE",
+         "02_match_budget.py corre en verde: las tres variantes caen dentro de la "
+         "tolerancia declarada, tienen la misma profundidad de extracción, y el campo "
+         "receptivo de la variante conv cubre ambas vistas.", VERDE)
+
+    # ============================================================ 7
+    doc.add_page_break()
+    h1(doc, "FASE 3 — Entrenamiento")
+
+    paso(doc, "3.1", "train.py — una corrida = configuración + semilla",
+         depende="Fase 1 y Fase 2", estado="pendiente")
+    bullet(doc, "Sembrar random, numpy, torch y los workers del DataLoader.")
+    bullet(doc, "Escribir metrics.json y config.yaml en la carpeta de la corrida, "
+                "y una línea en runs/index.csv.")
+    bullet(doc, "Partición por grupos según kepid: 854 KOIs comparten estrella con otro, "
+                "y separarlos sin agrupar produce fuga entre particiones.")
+    nota(doc, "VENTAJA DEL ENTORNO",
+         "En CPU, con la semilla fijada, el entrenamiento es bit a bit reproducible "
+         "(ya verificado). Para una tesis cuyo argumento es el control experimental, "
+         "eso vale más que la velocidad que no se tiene.", VERDE)
+
+    paso(doc, "3.2", "Medir el costo por época antes de dimensionar la búsqueda",
+         depende="3.1", bloquea="3.3", estado="pendiente")
+    txt(doc, "Paso corto y obligatorio. No hay GPU: torch 2.11.0+cpu, CUDA no "
+             "disponible. El número de pruebas de Optuna y el número de semillas "
+             "dependen de este número, no al revés.")
+    bullet(doc, "Cronometrar una época de cada variante con el presupuesto ya fijado.")
+    bullet(doc, "Multiplicar por épocas, por pruebas, por tres variantes, por semillas.")
+    bullet(doc, "Si no cabe en el calendario, se recorta el número de pruebas, nunca el "
+                "número de semillas: sin semillas no hay desviación estándar y sin "
+                "desviación estándar la tesis no puede responder su pregunta.")
+    tabla(doc,
+          ["Referencia ya medida", "Valor"],
+          [["BiLSTM 64x2 bidireccional, forward, 4.000 pasos", "0,057 s"],
+           ["Entrenamiento, batch 16, 4.000 pasos, 3.324 muestras",
+            "0,976 s/batch — 3,4 min/época"],
+           ["Frontend conv + BiLSTM, 204.801 parámetros",
+            "1,27 s/batch — 4,4 min/época"],
+           ["Atención, 4.000 pasos", "0,234 s y 0,5 GB de memoria"],
+           ["Atención, 16.000 pasos", "no alcanza la memoria"]],
+          [3.7, 2.8])
+    nota(doc, "RESTRICCIÓN DE LA VARIANTE DE ATENCIÓN",
+         "El cruce de costo entre atención y BiLSTM está cerca de los 1.000 pasos. Con "
+         "la vista global de 2001 bins, la atención sobre la secuencia sin comprimir no "
+         "es viable en este hardware. La etapa convolucional inicial compartida no es "
+         "solo un control experimental: es lo que hace posible la variante attention. "
+         "ExoNet aplica su atención sobre unos 31 pasos comprimidos por la misma razón.")
+
+    paso(doc, "3.3", "Búsqueda de hiperparámetros por variante",
+         depende="3.2", estado="pendiente")
+    bullet(doc, "Un único archivo sweeps/study.db de Optuna, con un study por variante.")
+    bullet(doc, "Idéntico número de pruebas e idénticos rangos para las tres.")
+    bullet(doc, "El presupuesto de parámetros queda fuera del espacio de búsqueda.")
+    txt(doc, "Cada variante compite en su mejor forma y la equivalencia del esfuerzo de "
+             "ajuste queda declarada y es verificable. Es la respuesta anticipada a la "
+             "objeción de que alguna variante fue mejor ajustada que las otras.", italic=True)
+
+    paso(doc, "3.4", "Corridas finales con múltiples semillas",
+         depende="3.3", estado="pendiente")
+    bullet(doc, "runs/<variante>/<fecha>_<etiqueta>/seed<n>/. Nada se sobrescribe.")
+    bullet(doc, "sweeps/ es exploración; runs/ es solo el experimento final. No mezclar.")
+    bullet(doc, "scripts/03_run_all.py orquesta la tanda completa.")
+
+    nota(doc, "CIERRE",
+         "runs/index.csv tiene una línea por corrida, cada una rastreable hasta la "
+         "configuración que la produjo, y runs/final/ contiene los pesos definitivos.", VERDE)
+
+    # ============================================================ 8
+    doc.add_page_break()
+    h1(doc, "FASE 4 — Análisis")
+
+    paso(doc, "4.1", "analysis/aggregate.py", depende="3.4", estado="pendiente")
+    bullet(doc, "Media y desviación estándar de AUC-ROC, precisión, recall y F1 por variante.")
+
+    paso(doc, "4.2", "analysis/significance.py", depende="4.1", estado="pendiente")
+    bullet(doc, "Contraste contra la variación entre corridas: una diferencia solo cuenta "
+                "si la supera.")
+    nota(doc, "LA VARA",
+         "En NewWorlds la variación entre corridas fue de ±0,004 de AUC. "
+         "Hernàndez-Carnerero et al. reportan una diferencia de 0,0011 frente a "
+         "AstroNet, siete veces menor que sus propias desviaciones estándar. Un "
+         "resultado de este tipo es un hallazgo publicable de la tesis, no un fracaso: "
+         "el objetivo 6 es determinar si las diferencias superan el ruido, y la "
+         "respuesta puede ser que no.")
+
+    paso(doc, "4.3", "analysis/errors.py", depende="4.1", estado="pendiente")
+    bullet(doc, "Errores por período orbital, profundidad del tránsito, radio planetario "
+                "y relación señal-ruido.")
+    bullet(doc, "Las cuatro variables ya están en el catálogo: koi_period, koi_depth, "
+                "koi_prad y koi_model_snr.")
+    bullet(doc, "La pregunta es si las tres variantes fallan en los mismos casos o en "
+                "casos distintos. Si fallan en los mismos, la diferencia de mecanismo "
+                "importa aún menos de lo que digan las métricas agregadas.")
+
+    paso(doc, "4.4", "Costo computacional como resultado", depende="3.4", estado="pendiente")
+    txt(doc, "Registrar tiempo por época y parámetros por variante. Hernàndez-Carnerero "
+             "et al. midieron 79 s por época con LSTM contra 5 s de AstroNet, entre 16 y "
+             "21 veces más. Si las tres variantes empatan en métricas, el costo pasa a "
+             "ser el criterio de decisión, y es exactamente la consecuencia práctica que "
+             "anuncia la propuesta.")
+
+    # ============================================================ 9
+    doc.add_page_break()
+    h1(doc, "FASE 5 — Escritura")
+    bullet(doc, "El capítulo de metodología puede escribirse durante la fase 2: la "
+                "salida de 02_match_budget.py es su material.")
+    bullet(doc, "Hernàndez-Carnerero et al. (2025) se cita de forma central: es el "
+                "antecedente crítico y define el hueco que llena esta tesis.")
+    bullet(doc, "Documentar los resultados sean positivos o negativos, y derivar "
+                "recomendaciones de diseño (objetivo 8).")
+    bullet(doc, "Mantener la bitácora de ideas descartadas, con su justificación.")
+
+    # ============================================================ 10
+    doc.add_page_break()
+    h1(doc, "8. Decisiones pendientes")
+    txt(doc, "No son trabajo de programación. Cada una bloquea código que no puede "
+             "escribirse antes de resolverla.")
+
+    h2(doc, "Bloquean la fase 1")
+    check(doc, "Ancho de la ventana local, en duraciones de tránsito. Verificar el "
+               "criterio de AstroNet en Shallue & Vanderburg (2018).")
+    check(doc, "Normalización de la curva plegada: qué estadístico y en qué momento. "
+               "En NewWorlds una inconsistencia entre entrenamiento e inferencia produjo "
+               "escalas 16 veces distintas.")
+
+    h2(doc, "Bloquean la fase 2")
+    check(doc, "Presupuesto objetivo de parámetros entrenables, y tolerancia declarada.")
+    check(doc, "Punto exacto de inserción del mecanismo dentro de la red.")
+    check(doc, "Cómo se aplica cada mecanismo a las dos vistas: ramas separadas, "
+               "pesos compartidos o concatenación previa. El objetivo 2 exige que sea "
+               "consistente y que cubra ambas.")
+    check(doc, "Profundidad de la etapa de extracción, igualada entre las tres, y con "
+               "qué unidad se mide esa profundidad.")
+    check(doc, "Espacio de búsqueda de Optuna: qué hiperparámetros y con qué rangos, "
+               "idénticos para las tres variantes.")
+
+    h2(doc, "Bloquean la fase 3")
+    check(doc, "Esquema de partición. Hernàndez-Carnerero usa 80/10/10; NewWorlds "
+               "encontró que agrupar por kepid es indispensable. Definir si es "
+               "partición simple agrupada o validación cruzada.")
+    check(doc, "Número de semillas por variante. La estructura documentada asume 5 "
+               "(15 corridas en total).")
+    check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres. "
+               "Depende de la medición del paso 3.2.")
+    check(doc, "Si se usa ensemble. Hernàndez-Carnerero promedia 10 modelos por "
+               "configuración; hacerlo multiplicaría el costo por diez.")
+
+    h2(doc, "Bloquean la fase 4")
+    check(doc, "Qué prueba estadística se usa para contrastar contra el ruido.")
+
+    # ============================================================ 11
+    doc.add_page_break()
+    h1(doc, "9. Riesgos")
+    tabla(doc,
+          ["Riesgo", "Mitigación"],
+          [["El repositorio no tiene commits y OneDrive ya renombró archivos en "
+            "conflicto una vez",
+            "Fase 0, inmediata"],
+           ["Sin GPU: tres variantes por búsqueda por semillas, todo en CPU",
+            "Medir el costo por época antes de dimensionar (3.2). Recortar pruebas, "
+            "nunca semillas"],
+           ["La atención no escala a 2001 pasos: 16.000 pasos ya no alcanzan en memoria",
+            "Comprimir con la etapa convolucional compartida, como hace ExoNet"],
+           ["Los DVT viven en un disco externo que puede no estar conectado",
+            "data/folded/ pesa ~55 MB: una vez plegado, el experimento no depende "
+            "del externo"],
+           ["Corrupción observada tras ~1.620 iteraciones en corridas largas",
+            "Lotes en procesos frescos, como ya hace dv_download.py"],
+           ["Entrega en diciembre de 2026 con la fase 2 aún sin empezar",
+            "Avanzar la fase 2 en paralelo a la descarga, no después"]],
+          [3.2, 3.3])
+
+    # ============================================================ 12
+    doc.add_page_break()
+    h1(doc, "10. Trazabilidad hacia la propuesta inscrita")
+    txt(doc, "Cada objetivo específico, y dónde se cumple.")
+    tabla(doc,
+          ["Objetivo específico", "Dónde"],
+          [["1. Construir el conjunto desde los productos DV, vinculando por TCE",
+            "Fase 1 (koi_tce.py hecho, fold.py pendiente)"],
+           ["2. Cada mecanismo aplicado a la curva completa, vista global y local",
+            "Pasos 2.1 y 2.2"],
+           ["3. Igualar parámetros entrenables y profundidad de extracción",
+            "Paso 2.4 (budget.py), verificado en 2.6"],
+           ["4. Campo receptivo de la variante conv, verificado por medición directa",
+            "Paso 2.5 (receptive.py), verificado en 2.6"],
+           ["5. Entrenar con datos y particiones idénticos, varias semillas, "
+            "media y desviación estándar",
+            "Pasos 3.1 y 3.4; agregación en 4.1"],
+           ["6. Determinar si las diferencias superan el azar del entrenamiento",
+            "Paso 4.2 (significance.py)"],
+           ["7. Analizar errores por período, profundidad, radio y SNR",
+            "Paso 4.3 (errors.py)"],
+           ["8. Documentar resultados y derivar recomendaciones de diseño",
+            "Fase 5"]],
+          [3.6, 2.9])
+
+    # ============================================================ 13
+    h1(doc, "11. El siguiente paso")
+    txt(doc, "Hoy hay tres cosas que pueden empezarse sin esperar a nada:")
+    bullet(doc, "Crear el repositorio remoto y hacer el primer commit (fase 0). "
+                "Media hora, elimina el riesgo más grande.")
+    bullet(doc, "Conectar el disco externo y lanzar la segunda mitad de la descarga "
+                "(paso 1.1). Cuatro horas de reloj, poco de atención.")
+    bullet(doc, "Sentarse a definir la estructura de las tres redes (paso 2.1). Es lo "
+                "único que no puede delegarse ni paralelizarse, y es lo que hoy tiene "
+                "tres módulos y cuatro configuraciones esperando.")
+
+    # ---- salida ----
+    salida = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "hoja_de_ruta.docx")
+    doc.save(salida)
+    print(f"escrito: {salida}")
+
+
+if __name__ == "__main__":
+    main()

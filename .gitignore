@@ -1,0 +1,79 @@
+# ============================================================
+#  tesisNNexo — control de versiones
+#
+#  Se versiona el codigo, las configuraciones, las metricas y
+#  los modelos FINALES. Los datos y las corridas de desarrollo
+#  se regeneran y quedan fuera.
+# ============================================================
+
+# ---------- Datos ----------
+# Archivos DV Time Series de MAST: ~20 MB por estrella, decenas de GB en total.
+data/dv/
+!data/dv/.gitkeep
+
+# Curvas plegadas: se regeneran con scripts/01_build_dataset.py
+data/folded/
+!data/folded/.gitkeep
+
+# Catalogos: se versionan los CSV, nada mas.
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/*.csv
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ---------- Entornos ----------
+.venv/
+venv/
+env/
+.python-version
+
+# ---------- Pesos entrenados ----------
+# Por defecto NO se versionan: cada reentrenamiento agregaria un binario
+# al historial de Git para siempre. La excepcion esta mas abajo.
+*.pth
+*.pt
+*.ckpt
+*.onnx
+
+# ---------- Exploracion de hiperparametros ----------
+# El estudio de Optuna SI se versiona: pesa poco y perderlo significaria
+# repetir horas de busqueda. Sus graficos se regeneran del .db.
+sweeps/*.png
+sweeps/*.html
+
+# ---------- Corridas de desarrollo ----------
+# De runs/ solo se conservan los archivos livianos que documentan
+# que se hizo y con que resultado.
+runs/**/*
+!runs/**/
+!runs/**/.gitkeep
+!runs/index.csv
+!runs/**/config.yaml
+!runs/**/metrics.json
+!runs/**/summary.json
+
+# ---------- Modelos finales ----------
+# Los de runs/final/ SI van al repositorio, incluidos pesos y figuras:
+# son los que respaldan los resultados de la tesis y deben poder
+# recuperarse clonando. Unos 22 MB por tanda completa.
+# (Esta regla va al final para prevalecer sobre *.pth y runs/**/*)
+!runs/final/**
+
+# ---------- Editores ----------
+.vscode/
+.idea/
+*.swp
+
+# ---------- Sistema ----------
+Thumbs.db
+desktop.ini
+.DS_Store
