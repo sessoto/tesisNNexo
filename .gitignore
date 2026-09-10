@@ -77,3 +77,8 @@ runs/**/*
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# ---------- Analisis de literatura ----------
+# Documento de trabajo, publicado ademas como artefacto en claude.ai.
+# Se conserva en disco pero queda fuera del repositorio por decision explicita.
+docs/anatomia_vetters.html

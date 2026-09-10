@@ -4,7 +4,7 @@ Documento de contexto completo del proyecto de tesis y de su antecedente,
 NewWorlds. Todo dato numérico que aparece acá fue medido o consultado
 directamente; los valores tomados de la literatura están atribuidos.
 
-Última actualización: 9 de septiembre de 2026.
+Última actualización: 10 de septiembre de 2026.
 
 ---
 
@@ -76,7 +76,7 @@ ciclo—. La pregunta es cuál de las tres vías lo resuelve mejor.
 
 | Sistema | Año | Arquitectura | Entrada | Rendimiento |
 |---|---|---|---|---|
-| **AstroNet** | 2018 | CNN vista dual: 8 capas conv globales, 4 locales | Plegada 2001+201 | El fundacional. 8.793.313 parámetros. Repo archivado desde ago-2023 |
+| **AstroNet** | 2018 | CNN vista dual: 10 capas conv globales (5 bloques × 2, k=5, maxpool 5/2), 4 locales (2 bloques × 2, maxpool 7/2), luego 4 densas de 512 | Plegada 2001+201 | El fundacional. 8.793.313 parámetros. Repo archivado desde ago-2023 |
 | **AstroNet-Triage** | 2019 | CNN adaptada a TESS | Plegada | Precisión 74%, recall 97%. En el pipeline QLP oficial de TESS |
 | **AstroNet-Triage-v2** | 2023 | CNN, 5 clases | 7 representaciones, 1×5.248 | F1 0,85 |
 | **ExoMiner** | 2022 | CNN multi-rama | 1×780 | Kepler: precisión 0,99, recall 0,93, F1 0,96. Validó 301 planetas |
@@ -84,7 +84,7 @@ ciclo—. La pregunta es cuál de las tres vías lo resuelve mejor.
 | **ExoMiner++ 2.0** | 2026 | + rama de imagen diferencia | Productos DV completos | 222.000 TCEs de imágenes FFI |
 | **DART-Vetter** | 2025 | CNN simple, 5 bloques (16-256 filtros) + densa 512 | **Solo 201 bins + período + época** | 527.329 parámetros, recall ≥91% |
 | **WATSON-Net** | 2025 | CNN multi-rama | Kepler DR25 | 10 modelos calibrados, validación cruzada 10-fold |
-| **ExoNet** | 2026 | CNN + atención 8 cabezales sobre ~31 pasos comprimidos | Global 1001 + local 1001 + 8 escalares | TESS |
+| **ExoNet** | 2026 | CNN + atención 8 cabezales sobre ~31 pasos comprimidos | Global 1001 + local 1001 + 8 escalares | TESS. ~4,9M parámetros. **Ojo:** no confundir con el «Exonet» de Ansdell et al. 2018, una CNN derivada de AstroNet con centroides y parámetros estelares, que es el que citan Hernàndez-Carnerero et al. Al citar a ambos hay que distinguirlos explícitamente |
 | **Thomas et al.** | 2025 | CNN + BiLSTM + atención | Plegada, Kepler DR25 | F1 0,910 ± 0,008, AUC 0,984 ± 0,004. Confirmó 3 planetas. 80 ms por candidato |
 | **Hernàndez-Carnerero et al.** | 2025 | CNN + LSTM + atención aditiva | Plegada, Kepler y TESS | Ver sección 4 |
 | **Salinas et al.** | 2025 | Transformer, 4 capas de auto-atención, dim 512 | **Curva cruda** | ~37,8M parámetros. TESS FFI: AUC 0,88, F1 0,82. 214 candidatos nuevos |
@@ -227,6 +227,99 @@ recurrentes.
    alternativas excluyentes.
 
 **Esos tres puntos delimitan el aporte de esta tesis.**
+
+### 4.8 La arquitectura real, reconstruida desde el Apéndice
+
+El Apéndice A.2 del paper da el conteo de parámetros capa por capa. Reconstruido,
+el modelo *Optimized con atención* para Kepler es:
+
+```
+Columna global (2001 bins)                          Columna local (201 bins)
+  2 × Conv1d k=10, 128 filtros, SIN pooling           2 × Conv1d k=10, 128 filtros
+  2001 → 1992 → 1983                                  201 → 192 → 183
+  LSTM 500 → LSTM 200 → LSTM 100  (tanh)              LSTM 200 → 100 → 50
+  atención aditiva → contexto de 100                  atención aditiva → contexto de 50
+  2.106.661 parámetros                                579.411 parámetros
+
+Fusión: concat[100 | 50] = 150 → 3 × densa 150 → densa 1 sigmoide   (68.101)
+```
+
+**a) La capa bajo examen se come el presupuesto.** Las seis capas LSTM son
+2.353.000 parámetros, el **85,4%** del modelo. Convoluciones 12,0%, densas 2,5%.
+En NewWorlds el BiLSTM es el 82,9%. El paralelo entre ambos sistemas es casi
+exacto, y es un argumento a favor de igualar el presupuesto: en las dos
+arquitecturas recurrentes, el mecanismo evaluado concentra más de cuatro quintos
+de la capacidad.
+
+**b) La atención es el 0,08% del modelo.** 2.085 + 235 = **2.320 parámetros** de
+2.754.173. Su atención aditiva está deliberadamente reducida: fijan
+`attention_units = 1`, colapsan la matriz `U_a` a un vector de m pesos y
+reemplazan `W_a·s_{i−1}` por un escalar entrenable `Z_a`. Produce un puntaje
+escalar por paso temporal — está mucho más cerca de un *pooling* ponderado
+aprendido que de la atención multi-cabezal que evalúa la variante `attention` de
+esta tesis. **No son el mismo mecanismo y no deben presentarse como tal.**
+
+**c) El hallazgo enterrado: una densa por posición iguala a la atención.** Los
+autores mencionan de paso que, durante la experimentación, *«se lograron
+resultados similares entrenando un modelo con una sola unidad densa que asigna un
+peso distinto por elemento de la secuencia»* — **2.203 parámetros, sin ningún
+mecanismo de atención**, frente a los 2.219 del Baseline con atención.
+
+Esto toca el centro de la pregunta de tesis. En una curva plegada y bineada el
+tránsito está **siempre en el mismo bin**: la posición es fija por construcción.
+En ese régimen un vector estático de pesos por posición hace el mismo trabajo que
+un mecanismo que elige dónde mirar según el contenido, porque no hay nada que
+elegir. Es un argumento en contra de la atención sobre este dominio, publicado
+dentro del paper que propone la atención, y que ningún resumen recoge.
+
+**d) Sus columnas no comprimen la secuencia.** Conv con padding válido y **sin
+pooling en ninguna parte**: 2001 → 1983, una reducción de 1,009×. Las tres LSTM
+apiladas recorren esos 1983 pasos. Todos los demás sistemas del estado del arte
+comprimen entre 32 y 34 veces antes de aplicar su mecanismo:
+
+| Sistema | Entrada global | Pasos al llegar al mecanismo | Compresión |
+|---|---|---|---|
+| AstroNet | 2001 | 59 (aplanado a densas) | 34× |
+| ExoNet | 1001 | 31 (atención acá) | 32× |
+| NewWorlds | 200 | 50 (BiLSTM acá) | 4× |
+| **Hernàndez-Carnerero** | 2001 | **1983 (LSTM acá)** | **1,009×** |
+
+Ahí está la explicación completa de los 79 s por época contra los 5 s de
+AstroNet, y **es una decisión de diseño, no una propiedad de la recurrencia**.
+Consecuencia directa para esta tesis: si las tres variantes comparten la misma
+etapa convolucional, la desventaja de tiempo de la recurrencia se reduce
+drásticamente. La penalización de 16× que el paper atribuye a las capas
+recurrentes es, en buena medida, atribuible a no haber comprimido.
+
+### 4.9 Objeciones metodológicas
+
+Ninguna invalida el paper; todas son diferencias que el diseño de esta tesis ya
+resuelve, y sirven para el capítulo de trabajo relacionado.
+
+1. **Partición aleatoria por instancia, sin agrupar por estrella.** Dividen
+   80/10/10 por instancia. Un sistema multi-planeta produce varios TCE de la
+   misma estrella, plegados de la misma curva aplanada, y nada impide que uno
+   caiga en entrenamiento y otro en prueba. En el catálogo de esta tesis, 854
+   KOIs comparten estrella con otro.
+2. **Etiquetas DR24 sobre curvas DR25.** Lo admiten: *«un emparejamiento 1:1 de
+   los TCE es improbable, lo que puede introducir cierto grado de ruido de
+   etiqueta»*.
+3. **Falsos positivos no discriminables entre los negativos.** Sus negativos son
+   AFP + NTP completos, lo que incluye tránsitos reales de estrellas vecinas.
+   Pone un techo idéntico a todas sus configuraciones.
+4. **El ensemble de diez multiplica el costo por diez.** Sus 79 s por época son
+   por modelo; replicar el protocolo exactamente multiplicaría por diez cualquier
+   presupuesto de cómputo.
+
+### 4.10 Una salvedad sobre los conteos de parámetros
+
+Los 8.793.313 de AstroNet son los que reporta Hernàndez-Carnerero para **su
+reimplementación**, no una cifra del paper original. Recalculando sobre la
+configuración publicada en `google-research/exoplanet-ml` no da exactamente ese
+número, lo que sugiere diferencias de implementación. Es un detalle menor pero
+relevante para una tesis cuyo argumento central es que los presupuestos de
+parámetros no están estandarizados entre trabajos: ni siquiera las cifras de
+referencia lo están.
 
 ## 5. Diseño experimental
 
@@ -393,9 +486,28 @@ binaria+centroide+efeméride 326; ruido+centroide+efeméride 160; ruido+centroid
 | Entrada total | 2.202 valores por muestra |
 | Volumen estimado | ~55 MB para las 6.280 muestras |
 
-Pendiente de fijar: el **ancho de la ventana local** (ExoNet usa ±2,5 duraciones;
-NewWorlds usaba ±3). Se replicará el criterio de AstroNet, a verificar en su
-paper.
+**Ancho de la ventana local — criterio de AstroNet, ya verificado.** El valor es
+**k = 4 duraciones de tránsito a cada lado** del centro. Verificado en dos
+fuentes independientes: la sección 3.1 de Hernàndez-Carnerero et al. (2025), que
+implementa la metodología de Shallue & Vanderburg (2018), y el archivo
+`astro_cnn_model/configurations.py` del repositorio `google-research/exoplanet-ml`.
+
+| Vista | Bins | Paso Δ | Ancho δ |
+|---|---|---|---|
+| Global | 2001 | δ = Δ = período / 2001 | igual a Δ |
+| Local | 201 | Δ = 2k · duración / 201, con **k = 4** | δ = 0,16 · duración |
+
+El valor de cada bin es la **mediana** de los puntos que caen dentro; los bins
+vacíos se rellenan por interpolación lineal. Para comparar: ExoNet usa ±2,5
+duraciones y NewWorlds usaba ±3.
+
+**Normalización de la vista, criterio del linaje AstroNet.** Restar la mediana de
+la vista y dividir por el valor absoluto del mínimo resultante — deja el fondo en
+0 y el punto más profundo del tránsito en −1. Difiere de la normalización robusta
+por percentiles de NewWorlds (`(flux − mediana) / (0,5 · (p84 − p16))`).
+
+*Ambos criterios quedan documentados, no adoptados: la decisión de replicarlos o
+apartarse de ellos sigue pendiente.*
 
 ### 6.7 Estado de la descarga
 
@@ -765,6 +877,8 @@ justificación, para no repetir experimentos fallidos.
 |---|---|
 | `tesisNNexo/CONTEXTO.md` | Este archivo |
 | `tesisNNexo/docs/estructura_repositorio.docx` | Estructura del repositorio, regenerable |
+| `tesisNNexo/docs/hoja_de_ruta.docx` | Orden de acción, dependencias y decisiones pendientes |
+| `tesisNNexo/docs/anatomia_vetters.html` | Análisis a fondo de Hernàndez-Carnerero et al. (2025) y atlas comparado de las cinco arquitecturas. **No versionado** (regla explícita en `.gitignore`); publicado además como artefacto en claude.ai |
 | `NewWorlds/docs/tesis_newworlds.docx` | Documento tipo tesis de NewWorlds, 9 capítulos |
 | `NewWorlds/docs/bitacora_newworlds.docx` | Bitácora cronológica, 8 entradas |
 | `NewWorlds/docs/analisis_hernandez_carnerero_2025.md` | Análisis detallado del antecedente crítico |
