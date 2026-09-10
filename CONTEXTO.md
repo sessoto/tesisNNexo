@@ -537,11 +537,78 @@ local    Δ = 4,943 min          δ = 19,872 min  δ/Δ = 4,02
 El bin global (6,4 min) es **más angosto que la cadencia de Kepler** (29,4 min):
 funciona solo porque las 164 órbitas de los cuatro años se superponen al plegar.
 
-**Pendiente de decidir: la normalización de la vista.** El criterio del linaje
-AstroNet es restar la mediana de la vista y dividir por el valor absoluto del
-mínimo resultante — deja el fondo en 0 y el punto más profundo del tránsito
-en −1. Difiere de la normalización robusta por percentiles de NewWorlds
-(`(flux − mediana) / (0,5 · (p84 − p16))`). Queda documentado, no adoptado.
+**Normalización de la vista: criterio AstroNet. DECIDIDO** (10 de septiembre de
+2026).
+
+```
+v'  = v − mediana(v)
+v'' = v' / |mín(v')|
+```
+
+La mediana va a 0 y el punto más profundo va a **−1 exactamente, siempre**.
+**Cada vista se normaliza por separado**, con su propia mediana y su propio
+mínimo, como hacen AstroNet y Hernàndez-Carnerero. **No se agrega un escalar de
+profundidad**: las tres variantes reciben vista global y vista local, nada más,
+como declara la propuesta inscrita.
+
+La alternativa descartada era la normalización robusta por percentiles de
+NewWorlds, `(flux − mediana) / (0,5 · (p84 − p16))`, que mide en sigmas de ruido.
+
+**Los dos criterios centran igual; difieren en la unidad de escala:** AstroNet usa
+la profundidad del propio tránsito, NewWorlds el nivel de ruido. Consecuencia:
+AstroNet **destruye la profundidad por completo** y deja solo la forma; NewWorlds
+conserva la detectabilidad (SNR por bin).
+
+Tres razones para adoptarlo:
+
+1. **Está acotado por construcción y elimina el clipping.** El rango de salida
+   queda en torno a `[−1, +0,3]` para cualquier estrella. El criterio de NewWorlds
+   no está acotado: con ruido por bin de unos 35 ppm, una binaria de 921.671 ppm
+   sale en −26.000 σ. Ese rango exige clipping, y el clipping ya causó un problema
+   documentado (§13: el clipping simétrico a 5σ descartaba los puntos más
+   profundos del tránsito, es decir la señal). Acá no hay nada que recortar.
+2. **Hace la comparación limpia.** La tesis compara mecanismos que procesan la
+   *curva*. Si la profundidad viaja dentro de la curva, parte del rendimiento de
+   cada variante viene de leer un escalar y no de procesar una secuencia.
+3. **Enfoca el experimento sobre lo que se quiere medir.** Al borrar la escala,
+   una binaria eclipsante se discrimina por su forma —V en vez de U— y sobre todo
+   por su **eclipse secundario a media fase**, que es el caso canónico de
+   dependencia de largo alcance (§2). Es exactamente la capacidad que las tres
+   variantes están compitiendo por resolver.
+
+**El costo, medido sobre el catálogo.** La profundidad es el discriminador
+individual más fuerte de los negativos y se pierde. Pero el solape es grande:
+
+| Grupo | n | mediana | Solape con los positivos |
+|---|---:|---:|---|
+| Positivos | 2.736 | 449 ppm | — |
+| Negativos `ss` (binarias) | 2.179 | 18.091 ppm | 37,0% por debajo del p95 positivo |
+| Negativos `nt` (no-tránsito) | 1.185 | 307 ppm | **88,9%** por debajo del p95 positivo |
+
+Los negativos son **dos poblaciones distintas**: las binarias, mayoritariamente
+profundas pero con un tercio dentro del rango planetario (rasantes y diluidas), y
+las de no-tránsito, indistinguibles por profundidad. La profundidad decide limpio
+en ~39% de los negativos y no aporta en el resto. Material directo para el
+análisis de errores del objetivo 7.
+
+**Cuándo se normaliza — regla estructural.** El bug del 20 de mayo en NewWorlds no
+fue de fórmula sino de momento: la misma normalización aplicada en puntos
+distintos del pipeline en entrenamiento e inferencia dio escalas 16 veces
+diferentes. Se elimina por diseño, no por cuidado:
+
+> La normalización ocurre **una sola vez, dentro de `fold.py`**, al escribir
+> `data/folded/`. Los CSV en disco ya salen normalizados. `train.py` y cualquier
+> inferencia leen de ahí y no vuelven a tocarlos. Si hace falta normalizar una
+> estrella nueva, se importa la misma función de `fold.py` — nunca se
+> reimplementa.
+
+**Efecto secundario aceptado.** Normalizar cada vista por separado implica que, en
+períodos largos, el tránsito de la vista global ocupa uno o dos bins y la mediana
+del bin lo diluye, de modo que el `|mín|` global sale menor que el local: la misma
+estrella queda con dos escalas distintas en sus dos vistas. Es el comportamiento
+de las implementaciones de referencia y se replica por comparabilidad.
+
+**Con esto, `fold.py` queda completamente desbloqueado.**
 
 ### 6.7 Estado de la descarga
 

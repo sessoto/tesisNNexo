@@ -337,17 +337,27 @@ def main():
     bullet(doc, "El tránsito queda ocupando el octavo central de la vista local, "
                 "unos 25 de los 201 bins, para todas las estrellas.")
 
-    paso(doc, "1.3", "Decidir la normalización de la vista",
-         bloquea="1.4", estado="decisión pendiente")
-    bullet(doc, "Criterio AstroNet: restar la mediana de la vista y dividir por el "
-                "valor absoluto del mínimo resultante. Fondo en 0, tránsito más "
-                "profundo en −1.")
-    bullet(doc, "Criterio NewWorlds: normalización robusta por percentiles, "
-                "(flux − mediana) / (0,5 · (p84 − p16)).")
-    bullet(doc, "Es la última incógnita que bloquea fold.py.")
+    paso(doc, "1.3", "Normalización de la vista",
+         estado="RESUELTO el 10-sep-2026: criterio AstroNet")
+    bullet(doc, "Restar la mediana de la vista y dividir por el valor absoluto del "
+                "mínimo resultante. Fondo en 0, punto más profundo en −1 exactamente.")
+    bullet(doc, "Cada vista se normaliza por separado, con su propia mediana y su "
+                "propio mínimo.")
+    bullet(doc, "No se agrega escalar de profundidad: las tres variantes reciben "
+                "vista global y vista local, nada más.")
+    bullet(doc, "Está acotado por construcción, de modo que no hace falta clipping — "
+                "y el clipping ya causó un problema documentado en NewWorlds.")
+    nota(doc, "REGLA ESTRUCTURAL — CUÁNDO SE NORMALIZA",
+         "Una sola vez, dentro de fold.py, al escribir data/folded/. Los CSV en "
+         "disco ya salen normalizados; train.py y cualquier inferencia leen de ahí y "
+         "no vuelven a tocarlos. Si hace falta normalizar una estrella nueva, se "
+         "importa la misma función de fold.py, nunca se reimplementa. El bug del 20 "
+         "de mayo en NewWorlds no fue de fórmula sino de momento: la misma "
+         "normalización aplicada en puntos distintos dio escalas 16 veces distintas "
+         "entre entrenamiento e inferencia.", VERDE)
 
     paso(doc, "1.4", "Escribir fold.py",
-         depende="1.1 y 1.3", bloquea="Fase 3", estado="pendiente")
+         depende="1.1", bloquea="Fase 3", estado="desbloqueado")
     bullet(doc, "Leer PHASE y LC_DETREND de la extensión TCE_<n> que indica koi_tce_plnt_num.")
     bullet(doc, "Vista global: 2001 bins sobre PHASE en [−TPERIOD/2, +TPERIOD/2). "
                 "Paso y ancho iguales, Δ = δ = TPERIOD/2001. Bins contiguos.")
@@ -544,12 +554,13 @@ def main():
     txt(doc, "No son trabajo de programación. Cada una bloquea código que no puede "
              "escribirse antes de resolverla.")
 
-    h2(doc, "Bloquean la fase 1")
-    check(doc, "Normalización de la curva plegada: qué estadístico y en qué momento. "
-               "En NewWorlds una inconsistencia entre entrenamiento e inferencia produjo "
-               "escalas 16 veces distintas. Es la única que queda en esta fase.")
-    txt(doc, "Resuelta el 10 de septiembre de 2026: el ancho de la ventana local es "
-             "k = 4 duraciones a cada lado, criterio del linaje AstroNet.", italic=True)
+    h2(doc, "Fase 1 — ninguna. Las dos se resolvieron el 10 de septiembre de 2026")
+    txt(doc, "El ancho de la ventana local es k = 4 duraciones a cada lado (paso 1.2), "
+             "y la normalización sigue el criterio AstroNet: restar la mediana y "
+             "dividir por el valor absoluto del mínimo, cada vista por separado, sin "
+             "escalar de profundidad (paso 1.3). Ambos criterios verificados en "
+             "Hernàndez-Carnerero et al. (2025) y en el repositorio de AstroNet. "
+             "fold.py ya no está bloqueado por ninguna decisión.", italic=True)
 
     h2(doc, "Bloquean la fase 2")
     check(doc, "Presupuesto objetivo de parámetros entrenables, y tolerancia declarada.")
@@ -624,14 +635,18 @@ def main():
 
     # ============================================================ 13
     h1(doc, "11. El siguiente paso")
-    txt(doc, "Hoy hay tres cosas que pueden empezarse sin esperar a nada:")
-    bullet(doc, "Crear el repositorio remoto y hacer el primer commit (fase 0). "
-                "Media hora, elimina el riesgo más grande.")
+    txt(doc, "Al 10 de septiembre de 2026, la fase 0 está cerrada (repositorio en "
+             "github.com/sessoto/tesisNNexo, ramas produccion y experimental) y las "
+             "dos decisiones de la fase 1 están tomadas. Quedan tres frentes:")
     bullet(doc, "Conectar el disco externo y lanzar la segunda mitad de la descarga "
                 "(paso 1.1). Cuatro horas de reloj, poco de atención.")
+    bullet(doc, "Escribir fold.py (paso 1.4). Ya no lo bloquea ninguna decisión: el "
+                "bineado y la normalización están especificados por completo. Solo "
+                "necesita que la descarga haya terminado para correr.")
     bullet(doc, "Sentarse a definir la estructura de las tres redes (paso 2.1). Es lo "
                 "único que no puede delegarse ni paralelizarse, y es lo que hoy tiene "
-                "tres módulos y cuatro configuraciones esperando.")
+                "tres módulos y cuatro configuraciones esperando. Sigue siendo el "
+                "cuello de botella del proyecto.")
 
     # ---- salida ----
     salida = os.path.join(os.path.dirname(os.path.abspath(__file__)),
