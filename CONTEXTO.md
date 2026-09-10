@@ -464,7 +464,7 @@ Falsos positivos por causa (banderas no excluyentes):
   NO discriminables               1.119   23,1%
 ```
 
-**Catálogo final tras exigir `koi_tce_plnt_num`:**
+**Catálogo tras exigir `koi_tce_plnt_num`** — `data/raw/catalogo.csv`:
 
 ```
 positivos   2.737   (se pierden 11)
@@ -475,6 +475,10 @@ TOTAL       6.280 KOIs sobre 5.426 estrellas   |  razón neg:pos = 1,29
 Composición de los negativos: binaria 1.447; ruido 968; binaria+centroide 349;
 binaria+centroide+efeméride 326; ruido+centroide+efeméride 160; ruido+centroide
 134; ruido+efeméride 85; binaria+efeméride 64; el resto marginal.
+
+> **Estos son los números del catálogo, no los del conjunto de trabajo.** Tras la
+> descarga, 421 estrellas resultaron no tener DVT en MAST y el conjunto real
+> quedó en **5.856 KOIs con razón neg:pos = 1,14**. Ver §6.7.
 
 ### 6.6 Configuración de plegado
 
@@ -610,25 +614,121 @@ de las implementaciones de referencia y se replica por comparabilidad.
 
 **Con esto, `fold.py` queda completamente desbloqueado.**
 
-### 6.7 Estado de la descarga
+### 6.7 Estado de la descarga — COMPLETA
 
-Al 8 de septiembre de 2026, primera mitad completada:
+Terminada el 10 de septiembre de 2026, en dos tandas de ~4 h cada una. Sin un
+solo error en el log.
 
 ```
-estrellas procesadas      2.709
-con DVT descargado        2.454   (90,6%)
-sin DVT en MAST             255   ( 9,4%)
-volumen                    50,2 GB
-tiempo                      4,08 h
-KOIs recuperables          2.832   (1.188 positivos, 1.644 negativos)
-PENDIENTES                 2.717 estrellas
+ESTRELLAS               5.426 totales
+  con DVT descargado    5.005   (92,2%)
+  sin DVT en MAST         421   ( 7,8%)
+
+EN DISCO                5.005 archivos .fits · 95,2 GB
+TIEMPO                  4,08 h (primera tanda) + 4,18 h (segunda)
 ```
 
-Destino: `D:\tesisNNexo\dv\`, disco externo de 1 TB (380 GB libres). Los DVT se
-guardan en subcarpetas por millar. El estado de cada estrella queda en
-`_indice.json`, que hace el proceso idempotente: reejecutar retoma donde quedó.
+**KOIs recuperables — el conjunto real de trabajo:**
 
-Proyección para la segunda mitad: ~4 h y ~50 GB más.
+```
+positivos   2.735 de 2.737   (99,9%)   se pierden 2
+negativos   3.121 de 3.543   (88,1%)   se pierden 422
+TOTAL       5.856 de 6.280   (93,2%)   sobre 5.005 estrellas
+razón neg:pos = 1,14
+```
+
+Las pérdidas cayeron casi enteras del lado de los negativos, de modo que **la
+razón neg:pos bajó de 1,29 a 1,14**: el conjunto quedó más balanceado de lo
+previsto. Composición de los negativos recuperables: binaria 1.428; ruido 601;
+binaria+centroide 345; binaria+centroide+efeméride 324; ruido+centroide+efeméride
+159; ruido+centroide 117; ruido+efeméride 78; binaria+efeméride 59.
+
+**Estructura de multiplicidad, medida.** 575 estrellas aportan más de un KOI:
+
+```
+1 KOI    4.430 estrellas  →  4.430 KOIs
+2 KOIs     386            →    772
+3 KOIs     125            →    375
+4 KOIs      44            →    176
+5 KOIs      18            →     90
+6 KOIs       1            →      6
+7 KOIs       1            →      7      (KIC 11442793 = KOI-351 = Kepler-90)
+
+KOIs en estrellas compartidas: 1.426 de 5.856 (24,4%)
+```
+
+25 estrellas aportan positivos **y** negativos a la vez, 64 KOIs entre todas. Son
+los casos peores para la fuga entre particiones; ver §6.8.
+
+Destino: `D:\tesisNNexo\dv\`, disco externo de 1 TB (300,8 GB libres al
+terminar). Los DVT se guardan en subcarpetas por millar. El estado de cada
+estrella queda en `_indice.json`, que hace el proceso idempotente: reejecutar
+retoma donde quedó. Log de la segunda tanda:
+`D:\tesisNNexo\descarga_2026-09-10.log`.
+
+### 6.8 Partición y balance de clases — DECIDIDO
+
+**Partición agrupada por `kepid`, con `StratifiedGroupKFold`** (10 de septiembre
+de 2026). Todos los KOIs de una estrella caen siempre en la misma partición.
+
+**Por qué la partición aleatoria por instancia no sirve.** Los KOIs de una misma
+estrella no son observaciones independientes: son pliegues distintos de la misma
+serie de 71.427 mediciones. Comparten la realización del ruido —granulación,
+modulación rotacional, sistemáticas del CCD, huecos, residuos de detrending— y
+además **los tránsitos unos de otros**: al plegar en el período de un TCE, los
+tránsitos de los demás siguen en la curva, no se eliminan.
+
+Magnitud medida sobre el catálogo real, con partición aleatoria 80/10/10 por
+instancia:
+
+```
+tamaño del test                     586 KOIs
+contaminados (esperanza)            125 KOIs   →  21,4% del test
+P(que ninguna estrella se parta)    1,5 × 10⁻¹³³
+```
+
+Uno de cada cinco KOIs del test estaría contaminado. Importa especialmente en
+esta tesis porque **la fuga premia la capacidad de memorizar, y las tres
+variantes memorizan distinto aun con el mismo número de parámetros**: parte de la
+diferencia medida entre mecanismos sería diferencia en memorización, no en
+capacidad de procesar la curva. Con una vara de ±0,004 de AUC, corrompería
+justamente la medición para la que existe la tesis. Es la objeción 1 de §4.9,
+ahora cuantificada.
+
+**`pos_weight` calculado sobre el fold de entrenamiento real**, no fijado desde
+el catálogo completo:
+
+```python
+pos_weight = (y_train == 0).sum() / (y_train == 1).sum()
+```
+
+Va en la pérdida de entrenamiento y **no** en evaluación: dejarlo en validación
+distorsiona la métrica y el early stopping elige mal.
+
+La razón principal no es la varianza entre folds —medida y chica— sino la
+robustez frente al crecimiento del catálogo. El NEA tiene 4.839 falsos positivos
+contra 2.748 confirmados, así que cualquier ampliación futura empuja la razón
+hacia arriba; un valor global escrito en `base.yaml` quedaría obsoleto sin que
+nadie lo note.
+
+**Cuánto varía el balance entre folds, medido.** 4.000 simulaciones sobre el
+catálogo real:
+
+| Partición | media | sd | IC 95% |
+|---|---:|---:|---|
+| Agrupada por `kepid` | 1,1419 | 0,0179 | [1,1083 – 1,1786] |
+| Estratificada por KOI | 1,1411 | 0,0146 | [1,1118 – 1,1680] |
+
+Agrupar sube la dispersión solo **1,2×**, y usar el valor global se equivocaría a
+lo sumo un 5,9%. El efecto existe porque los bloques difieren por clase —las
+estrellas solo-positivas aportan 1,387 KOIs en promedio contra 1,020 las
+solo-negativas, ya que los sistemas multi-planeta son positivos— pero es suave.
+`StratifiedGroupKFold` lo reduce más, al balancear clases entre folds sin romper
+los grupos.
+
+**`pos_weight` es protocolo, no arquitectura:** va en `base.yaml`, idéntico para
+las tres variantes. Calculándolo desde el fold queda garantizado, porque los
+folds son los mismos.
 
 ## 7. Estructura del repositorio
 
@@ -699,23 +799,39 @@ Las corridas de `runs/final/`, que son las que respaldan los resultados, viven e
 
 ## 8. Estado actual y pendientes
 
+Actualizado al 10 de septiembre de 2026.
+
 **Hecho**
 
 - Esqueleto del repositorio completo, con `.gitignore` verificado archivo por
   archivo.
-- `docs/estructura_repositorio.docx` y su generador.
-- `src/tesisnnexo/data/koi_tce.py` — catálogo construido: `data/raw/catalogo.csv`.
+- Repositorio remoto `github.com/sessoto/tesisNNexo`, privado. Ramas
+  `produccion` (por defecto) y `experimental`. Ver §7.
+- `docs/estructura_repositorio.docx`, `docs/hoja_de_ruta.docx` y sus generadores.
+- `src/tesisnnexo/data/koi_tce.py` — catálogo construido: `data/raw/catalogo.csv`,
+  6.280 KOIs.
 - `src/tesisnnexo/data/dv_download.py` — descarga por lotes, idempotente.
 - `scripts/01_build_dataset.py` — orquestador con inhibición de suspensión.
-- Primera mitad de la descarga: 2.454 estrellas, 50,2 GB.
+- **Descarga completa: 5.005 estrellas con DVT, 95,2 GB, 8,26 h en dos tandas.**
+  Conjunto de trabajo: 5.856 KOIs, razón neg:pos = 1,14. Ver §6.7.
+
+**Decidido**
+
+- Ventana local `k = 4` duraciones a cada lado, con las fórmulas de paso y ancho
+  de bin (§6.6).
+- Normalización de la vista: criterio AstroNet, cada vista por separado, sin
+  escalar de profundidad (§6.6).
+- Partición agrupada por `kepid` con `StratifiedGroupKFold`, y `pos_weight`
+  calculado sobre el fold de entrenamiento real (§6.8).
 
 **Pendiente inmediato**
 
-- Segunda mitad de la descarga (2.717 estrellas).
-- `fold.py`: extraer `PHASE` y `LC_DETREND`, normalizar por `TPERIOD`, binear a
-  2001 y 201. Fijar el ancho de la ventana local.
-- Definir la estructura de las tres redes (bloquea `models/`, `configs/` y
-  `budget.py`).
+- **`fold.py`** — no lo bloquea ninguna decisión. Extraer `PHASE` y `LC_DETREND`
+  de la extensión que indica `koi_tce_plnt_num`, binear a 2001 y 201 y
+  normalizar. Verificar antes las unidades de `TDUR` contra un archivo real:
+  `PHASE` está en días y `TDUR` casi con seguridad en horas.
+- **Definir la estructura de las tres redes** — bloquea `models/`, `configs/` y
+  `budget.py`. Es el cuello de botella del proyecto.
 
 **Pendiente posterior**
 

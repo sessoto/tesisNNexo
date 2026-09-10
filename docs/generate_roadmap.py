@@ -232,18 +232,24 @@ def main():
     # ============================================================ 2
     doc.add_page_break()
     h1(doc, "2. Punto de partida")
-    txt(doc, "Estado verificado al 8 de septiembre de 2026.")
+    txt(doc, "Estado verificado al 10 de septiembre de 2026.")
 
     h2(doc, "Terminado")
     tabla(doc,
           ["Componente", "Evidencia"],
           [["Esqueleto del repositorio", ".gitignore verificado archivo por archivo"],
-           ["docs/estructura_repositorio.docx", "con su generador"],
+           ["Repositorio remoto", "github.com/sessoto/tesisNNexo, privado; "
+                                  "ramas produccion y experimental"],
+           ["Documentación", "estructura_repositorio.docx y hoja_de_ruta.docx, "
+                             "con sus generadores"],
            ["data/koi_tce.py", "155 líneas; catálogo en disco"],
            ["Catálogo", "6.280 KOIs sobre 5.426 estrellas (2.737 pos / 3.543 neg)"],
            ["data/dv_download.py", "209 líneas; idempotente vía _indice.json"],
            ["scripts/01_build_dataset.py", "79 líneas; inhibe la suspensión"],
-           ["Descarga, primera mitad", "2.454 estrellas con DVT (90,6%), 50,2 GB, 4,08 h"]],
+           ["Descarga COMPLETA", "5.005 estrellas con DVT (92,2%), 95,2 GB, "
+                                 "8,26 h en dos tandas, sin errores"],
+           ["Conjunto de trabajo", "5.856 KOIs (2.735 pos / 3.121 neg), "
+                                   "razón neg:pos = 1,14"]],
           [2.3, 4.2])
 
     h2(doc, "Vacío (archivos de 0 bytes)")
@@ -259,20 +265,20 @@ def main():
         "README.md                            pyproject.toml",
     ])
 
-    nota(doc, "SIN RESPALDO",
-         "El repositorio no tiene ningún commit. El catálogo de 6.280 KOIs, los dos "
-         "módulos que funcionan y el .gitignore verificado existen solo en el disco "
-         "local y en OneDrive, que ya provocó una vez conflictos de renombrado.")
+    nota(doc, "RESPALDADO",
+         "El trabajo está en github.com/sessoto/tesisNNexo, privado, con las ramas "
+         "produccion y experimental. Los DVT y las curvas plegadas quedan fuera del "
+         "versionado por .gitignore, verificado con git add --dry-run.", VERDE)
 
     # ============================================================ 3
     doc.add_page_break()
     h1(doc, "3. El camino completo, de un vistazo")
     tabla(doc,
           ["Fase", "Contenido", "Depende de", "Cierra cuando"],
-          [["0. Respaldo", "Repositorio remoto y primer commit", "—",
-            "git push responde sin error"],
-           ["1. Datos", "Descarga completa y plegado a 2001+201 bins", "0 (conveniente)",
-            "data/folded/ tiene 6.280 muestras"],
+          [["0. Respaldo  ✓", "Repositorio remoto y primer commit", "—",
+            "CERRADA el 9-sep-2026"],
+           ["1. Datos", "Descarga (✓) y plegado a 2001+201 bins", "—",
+            "data/folded/ tiene 5.856 muestras"],
            ["2. Arquitectura", "Las tres redes, presupuesto y campo receptivo", "—",
             "las tres variantes se instancian dentro de tolerancia"],
            ["3. Entrenamiento", "Búsqueda por variante y corridas con semillas", "1 y 2",
@@ -286,28 +292,31 @@ def main():
          "Las fases 1 y 2 son independientes entre sí y pueden avanzar en paralelo. "
          "La fase 2 es la más larga y la única que no puede empezarse con trabajo "
          "mecánico: exige decidir primero la estructura de las tres redes. Conviene "
-         "atacarla antes de que la descarga termine, no después.")
+         "empezarla cuanto antes: con la descarga ya completa, es lo único que "
+         "bloquea trabajo.")
 
     # ============================================================ 4
     doc.add_page_break()
     h1(doc, "FASE 0 — Respaldo")
-    txt(doc, "Media hora de trabajo que elimina el riesgo más grande del proyecto.", italic=True)
+    txt(doc, "Cerrada el 9 de septiembre de 2026, salvo el paso 0.3.", italic=True)
 
-    paso(doc, "0.1", "Crear el repositorio remoto",
-         bloquea="0.2", estado="pendiente")
-    bullet(doc, "Privado, como NewWorlds. Puede abrirse al público al momento de la entrega.")
-    bullet(doc, "Nombre sugerido: tesisNNexo, para que coincida con la carpeta local.")
+    paso(doc, "0.1", "Repositorio remoto",
+         estado="HECHO")
+    bullet(doc, "github.com/sessoto/tesisNNexo, privado. Puede abrirse al público "
+                "al momento de la entrega.")
+    bullet(doc, "Ramas produccion (por defecto) y experimental, sin master. "
+                "La promoción va siempre de experimental a produccion.")
 
     paso(doc, "0.2", "Primer commit y push",
-         depende="0.1", estado="pendiente")
-    bullet(doc, "Verificar antes que .gitignore excluye data/dv/, data/folded/ y los pesos.")
-    bullet(doc, "Confirmar que la regla !runs/final/** queda al final del archivo, "
-                "para prevalecer sobre *.pth.")
+         estado="HECHO")
+    bullet(doc, "Verificado con git add --dry-run que .gitignore excluye data/dv/, "
+                "data/folded/ y los pesos, y que la regla !runs/final/** sigue "
+                "prevaleciendo sobre *.pth.")
     bullet(doc, "Se versionan: código, configuraciones, runs/index.csv, los metrics.json "
                 "y config.yaml de cada corrida, sweeps/study.db y todo runs/final/.")
 
     paso(doc, "0.3", "Rellenar README.md y pyproject.toml",
-         estado="pendiente")
+         estado="PENDIENTE — lo único que queda de esta fase")
     bullet(doc, "pyproject.toml es necesario para instalar el paquete en modo editable "
                 "y evitar el sys.path.insert que hoy usa scripts/01_build_dataset.py.")
 
@@ -319,12 +328,15 @@ def main():
     doc.add_page_break()
     h1(doc, "FASE 1 — Datos")
 
-    paso(doc, "1.1", "Segunda mitad de la descarga",
-         bloquea="1.4", estado="pendiente")
-    bullet(doc, "2.717 estrellas. Proyección: ~4 h y ~50 GB.")
-    bullet(doc, "Requiere el disco externo D: conectado.")
-    bullet(doc, "El proceso es idempotente: retoma donde quedó, según _indice.json.")
-    bullet(doc, "Lanzar supervisado, con inhibición de suspensión, y restaurarla al terminar.")
+    paso(doc, "1.1", "Descarga de los productos DV",
+         estado="COMPLETA el 10-sep-2026")
+    bullet(doc, "5.005 estrellas con DVT de 5.426 (92,2%); 421 no lo tienen en MAST.")
+    bullet(doc, "95,2 GB en D:/tesisNNexo/dv, 8,26 h en dos tandas, sin errores.")
+    bullet(doc, "Conjunto de trabajo resultante: 5.856 KOIs de 6.280 (93,2%) sobre "
+                "5.005 estrellas. 2.735 positivos y 3.121 negativos.")
+    bullet(doc, "La razón neg:pos bajó de 1,29 a 1,14: las pérdidas cayeron casi "
+                "enteras del lado de los negativos.")
+    bullet(doc, "Para rehacerla o completarla, el proceso es idempotente:")
     mono(doc, ["python scripts/01_build_dataset.py --destino D:/tesisNNexo/dv"])
 
     paso(doc, "1.2", "Ancho de la ventana local",
@@ -357,7 +369,7 @@ def main():
          "entre entrenamiento e inferencia.", VERDE)
 
     paso(doc, "1.4", "Escribir fold.py",
-         depende="1.1", bloquea="Fase 3", estado="desbloqueado")
+         bloquea="Fase 3", estado="DESBLOQUEADO — es lo que sigue")
     bullet(doc, "Leer PHASE y LC_DETREND de la extensión TCE_<n> que indica koi_tce_plnt_num.")
     bullet(doc, "Vista global: 2001 bins sobre PHASE en [−TPERIOD/2, +TPERIOD/2). "
                 "Paso y ancho iguales, Δ = δ = TPERIOD/2001. Bins contiguos.")
@@ -366,7 +378,7 @@ def main():
                 "unas cuatro veces: es una mediana móvil, no un histograma.")
     bullet(doc, "Valor de cada bin: la mediana de los puntos que caen dentro. "
                 "Bins vacíos: interpolación lineal.")
-    bullet(doc, "Salida estimada: ~55 MB para las 6.280 muestras.")
+    bullet(doc, "Salida estimada: ~51 MB para las 5.856 muestras.")
     nota(doc, "VERIFICAR CONTRA UN ARCHIVO REAL",
          "PHASE está en días y TDUR, en la cabecera del DVT, casi con seguridad en "
          "horas — igual que koi_duration. Si es así hay que dividir por 24 antes de "
@@ -392,7 +404,7 @@ def main():
                 "causa (binaria, ruido) para confirmar que el tránsito emerge.")
 
     nota(doc, "CIERRE",
-         "data/folded/ contiene 6.280 muestras de 2.202 valores, y una inspección "
+         "data/folded/ contiene 5.856 muestras de 2.202 valores, y una inspección "
          "visual confirma que la señal es visible en los positivos.", VERDE)
 
     # ============================================================ 6
@@ -477,8 +489,23 @@ def main():
                 "y una línea en runs/index.csv.")
     bullet(doc, "Registrar el tiempo por época en metrics.json. Queda solo anotado: "
                 "si se usa o no en el análisis se decide más adelante.")
-    bullet(doc, "Partición por grupos según kepid: 854 KOIs comparten estrella con otro, "
-                "y separarlos sin agrupar produce fuga entre particiones.")
+    bullet(doc, "Partición: StratifiedGroupKFold con groups = kepid. Decidido el "
+                "10-sep-2026. Todos los KOIs de una estrella caen siempre en la "
+                "misma partición.")
+    bullet(doc, "pos_weight = (y_train == 0).sum() / (y_train == 1).sum(), calculado "
+                "sobre el fold de entrenamiento real. Solo en la pérdida de "
+                "entrenamiento, nunca en evaluación.")
+    nota(doc, "POR QUÉ AGRUPAR — MEDIDO SOBRE EL CATÁLOGO",
+         "1.426 de los 5.856 KOIs (24,4%) viven en una estrella compartida, y 575 "
+         "estrellas aportan más de un KOI (Kepler-90 aporta 7). Con partición "
+         "aleatoria por instancia, la esperanza es de 125 de los 586 KOIs del test "
+         "contaminados: el 21,4%. La probabilidad de que ninguna estrella quede "
+         "partida es 1,5 × 10⁻¹³³. Los KOIs de una misma estrella comparten la "
+         "realización del ruido y además los tránsitos unos de otros, porque al "
+         "plegar en el período de un TCE los demás siguen en la curva. La fuga "
+         "premia la memorización, y las tres variantes memorizan distinto aun con "
+         "el mismo presupuesto: parte de la diferencia medida no sería del "
+         "mecanismo.")
     nota(doc, "VENTAJA DEL ENTORNO",
          "En CPU, con la semilla fijada, el entrenamiento es bit a bit reproducible "
          "(ya verificado). Para una tesis cuyo argumento es el control experimental, "
@@ -574,14 +601,14 @@ def main():
                "idénticos para las tres variantes.")
 
     h2(doc, "Bloquean la fase 3")
-    check(doc, "Esquema de partición. Hernàndez-Carnerero usa 80/10/10; NewWorlds "
-               "encontró que agrupar por kepid es indispensable. Definir si es "
-               "partición simple agrupada o validación cruzada.")
     check(doc, "Número de semillas por variante. La estructura documentada asume 5 "
                "(15 corridas en total).")
     check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres.")
     check(doc, "Si se usa ensemble. Hernàndez-Carnerero promedia 10 modelos por "
                "configuración; hacerlo multiplicaría el costo por diez.")
+    txt(doc, "Resuelto el 10 de septiembre de 2026: el esquema de partición es "
+             "StratifiedGroupKFold agrupando por kepid, y pos_weight se calcula sobre "
+             "el fold de entrenamiento real.", italic=True)
 
     h2(doc, "Bloquean la fase 4")
     check(doc, "Qué prueba estadística se usa para contrastar contra el ruido.")
@@ -591,17 +618,17 @@ def main():
     h1(doc, "9. Riesgos")
     tabla(doc,
           ["Riesgo", "Mitigación"],
-          [["El repositorio no tiene commits y OneDrive ya renombró archivos en "
-            "conflicto una vez",
-            "Fase 0, inmediata"],
+          [["OneDrive ya renombró archivos en conflicto una vez, agregando el nombre "
+            "del equipo",
+            "Mitigado: el trabajo está en GitHub desde el 9-sep-2026"],
            ["Sin GPU: tres variantes por búsqueda por semillas, todo en CPU",
             "Si hay que reducir el alcance, se recorta el número de pruebas de la "
             "búsqueda, nunca el número de semillas"],
            ["La atención no escala a 2001 pasos: 16.000 pasos ya no alcanzan en memoria",
             "Comprimir con la etapa convolucional compartida, como hace ExoNet"],
            ["Los DVT viven en un disco externo que puede no estar conectado",
-            "data/folded/ pesa ~55 MB: una vez plegado, el experimento no depende "
-            "del externo"],
+            "data/folded/ pesa ~51 MB: una vez corrido fold.py, el experimento "
+            "no depende del externo"],
            ["Corrupción observada tras ~1.620 iteraciones en corridas largas",
             "Lotes en procesos frescos, como ya hace dv_download.py"],
            ["Entrega en diciembre de 2026 con la fase 2 aún sin empezar",
@@ -635,18 +662,17 @@ def main():
 
     # ============================================================ 13
     h1(doc, "11. El siguiente paso")
-    txt(doc, "Al 10 de septiembre de 2026, la fase 0 está cerrada (repositorio en "
-             "github.com/sessoto/tesisNNexo, ramas produccion y experimental) y las "
-             "dos decisiones de la fase 1 están tomadas. Quedan tres frentes:")
-    bullet(doc, "Conectar el disco externo y lanzar la segunda mitad de la descarga "
-                "(paso 1.1). Cuatro horas de reloj, poco de atención.")
-    bullet(doc, "Escribir fold.py (paso 1.4). Ya no lo bloquea ninguna decisión: el "
-                "bineado y la normalización están especificados por completo. Solo "
-                "necesita que la descarga haya terminado para correr.")
+    txt(doc, "Al 10 de septiembre de 2026 la fase 0 está cerrada, la descarga está "
+             "completa y las decisiones de las fases 1 y 3 están tomadas. Quedan "
+             "dos frentes, y pueden avanzar en paralelo:")
+    bullet(doc, "Escribir fold.py (paso 1.4). No lo bloquea ninguna decisión ni "
+                "ningún dato: el bineado y la normalización están especificados por "
+                "completo y los 95,2 GB de DVT están en disco. Verificar primero las "
+                "unidades de TDUR contra un archivo real.")
     bullet(doc, "Sentarse a definir la estructura de las tres redes (paso 2.1). Es lo "
                 "único que no puede delegarse ni paralelizarse, y es lo que hoy tiene "
-                "tres módulos y cuatro configuraciones esperando. Sigue siendo el "
-                "cuello de botella del proyecto.")
+                "tres módulos y cuatro configuraciones esperando. Es el cuello de "
+                "botella del proyecto, y ahora el único.")
 
     # ---- salida ----
     salida = os.path.join(os.path.dirname(os.path.abspath(__file__)),
