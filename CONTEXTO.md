@@ -522,6 +522,138 @@ integrar contexto, que es lo que se compara. Es un cambio de base. Las
 proyecciones Q, K, V de cualquier transformer son exactamente esto. Además están
 en las tres variantes por igual.
 
+### 5.8 La etapa de extracción compartida — DECIDIDO
+
+Decidido el 10 de septiembre de 2026. **`C_comp = 64`**, con dos bloques por
+rama al estilo AstroNet:
+
+```
+por rama:
+  Conv1d(1  → 32, k=5) → act → Conv1d(32 → 32, k=5) → act → MaxPool(2)
+  Conv1d(32 → 64, k=5) → act → Conv1d(64 → 64, k=5) → act → MaxPool(2)
+
+  global  2001 → 1000 → 500 × 64        local  201 → 100 → 50 × 64
+```
+
+Costo: **36.192 parámetros por rama, 72.384 por las dos.** Se suman por encima
+del presupuesto del mecanismo, y son idénticos en las tres variantes.
+
+**Campo receptivo de la extracción: 28 bins de entrada.** Para KIC 757450, con
+bins globales de 6,39 min, son **3,0 h contra un tránsito de 2,07 h**: la
+extracción alcanza a ver el tránsito entero antes de entregárselo al mecanismo.
+Es la escala correcta para un extractor de rasgos locales — ni tan corto que solo
+vea ruido, ni tan largo que empiece a hacer el trabajo que se está comparando.
+
+**Por qué 64 y no 256 como AstroNet.** La capacidad de información en el punto
+del mecanismo es `L × C`, no `C` a secas. Como la decisión §5.5 dejó `L = 500` en
+vez de comprimir a 62, cada canal vale mucho más acá que en las referencias:
+
+| | Posiciones × canales | Capacidad |
+|---|---|---:|
+| AstroNet, rama global | 59 × 256 | 15.104 |
+| ExoNet | 31 × 256 | 7.936 |
+| NewWorlds | 50 × 64 | 3.200 |
+| **Esta tesis** | **500 × 64** | **32.000** |
+
+Con `C_comp = 64` la capacidad **duplica la de AstroNet**, y hasta `C_comp = 32`
+la superaría. Copiar sus 256 canales sería copiarlos fuera de contexto: ellos los
+usan sobre 59 posiciones. Además `C_comp = 256` costaría 1.149.696 parámetros de
+extracción —el doble del presupuesto del mecanismo— y llevaría el peaje de las
+proyecciones de la atención al **29%**.
+
+**Por qué dos convoluciones por bloque (cuatro por rama) y no una.** El criterio
+es que la extracción alcance a ver **un tránsito entero** antes de entregarle los
+rasgos al mecanismo, para que emita descriptores de forma y no fragmentos.
+
+En la **vista global el criterio no se puede aplicar**: el ancho del tránsito
+varía más de cien veces (p5 = 3,3 bins, p50 = 37,7, p95 = 384,0), de modo que
+ninguna extracción razonable los cubre a todos.
+
+En la **vista local sí**, y de forma tajante, precisamente por la invariancia que
+compra `k = 4`: la ventana mide 8 duraciones sobre 201 bins, así que **el tránsito
+ocupa ~25 bins en todas las estrellas**.
+
+| Convs por rama | RF | Params/rama | ¿Cubre los 25 bins? |
+|---:|---:|---:|---|
+| 2 | 16 | 10.496 | **No** |
+| **4** | **28** | **36.192** | **Sí** |
+| 6 | 40 | 61.888 | Sí, con margen |
+
+Con una convolución por bloque, ninguna posición de la vista local llega a ver un
+tránsito completo.
+
+**RF 40 evaluado y descartado.** Cubriría 95,4% de las vistas locales contra
+90,6%, y 51,8% de las globales contra 40,9%, por 51.392 parámetros más. Pero el
+ancho del tránsito local está concentrado por diseño —hasta el p90 mide entre 25
+y 27 bins, y RF 28 ya los cubre— así que los 4,8 puntos que gana son casi
+enteramente las ventanas recortadas, que ya están marcadas como caso degradado
+por otras razones. Y con RF 40 la extracción vería 1,6 duraciones: empezaría a
+hacer contexto, que es el trabajo del mecanismo. **RF 28 se queda justo en el
+borde: ve el tránsito y poco más.**
+
+**Peaje resultante con `C_comp = 64`** y 560.000 para el mecanismo:
+
+| Variante | `C_mec` | Proyecciones |
+|---|---:|---:|
+| `conv` | 149 | 3,5% |
+| `recurrence` | 182 | 4,2% |
+| `attention` | 357 | 8,3% |
+
+### 5.9 Las dos ramas y la profundidad del mecanismo — DECIDIDO
+
+**Invariante estructural: las dos ramas nunca se mezclan.** Cada una tiene su
+extracción, su mecanismo y su proyección; se juntan únicamente en la cabeza. No
+hay pesos compartidos entre ramas.
+
+```
+global 2001 → [extracción 2 bloques] → 500×64 → [mecanismo] → [proyección] → pooling ┐
+                                                                                     ├→ cabeza
+local   201 → [extracción 2 bloques] →  50×64 → [mecanismo] → [proyección] → pooling ┘
+```
+
+Consecuencia sobre el presupuesto: los 500.000–600.000 se reparten entre las dos
+ramas, de modo que `C_mec` baja alrededor de un 30% respecto de un hipotético
+mecanismo compartido (`conv` 104, `recurrence` 128, `attention` 248 con 560.000).
+El efecto es parejo en las tres, así que no sesga la comparación.
+
+**Profundidad del mecanismo, la regla:**
+
+| Variante | Profundidad | Por qué |
+|---|---|---|
+| `conv` | **8 bloques en la global, 5 en la local** | Fijo. Lo exige el campo receptivo: `RF = 2ⁿ⁺¹ − 1` debe cubrir la vista (511 ≥ 500; 63 ≥ 50) |
+| `attention` | Número de capas como **hiperparámetro de Optuna** | Una sola capa ya conecta todas las posiciones |
+| `recurrence` | Número de capas como **hiperparámetro de Optuna**, mismo rango | Una sola capa de BiLSTM ya recorre la secuencia entera |
+
+**Por qué `conv` sí escala con el largo y las otras no.** Para la convolución la
+profundidad *es* el alcance: una capa ve 3 posiciones y el alcance global se
+compra apilando. Para las otras dos, una capa ya cubre todo; apilar agrega
+capacidad, no cobertura. Por eso la pila dilatada de 8 bloques sobre la vista
+local desperdiciaría: con `L = 50`, los bloques 7 y 8 tienen dilataciones de 64 y
+128, y **ninguno de sus taps laterales cae nunca dentro de los datos**. Son 4 de
+24 pesos —el 17% de la pila local— con gradiente cero permanente, congelados en
+su inicialización. En promedio el 27,2% del cómputo multiplicaría ceros.
+
+**Por qué la profundidad de `attention` y `recurrence` no se fija por decreto.**
+Apilar capas recurrentes no extiende el alcance, pero sí agrega **profundidad de
+representación**: la capa 2 opera sobre los estados de la capa 1, o sea sobre
+representaciones ya contextualizadas — un resumen de resúmenes, que no se
+consigue ensanchando. Hernàndez-Carnerero usan 3 capas LSTM, y el paper aclara
+cómo llegaron: *"ajustamos el número de capas y unidades y afinamos los
+hiperparámetros en base al AUC"*. **Es resultado de una búsqueda empírica, no de
+un principio.**
+
+Fijar 1 capa por decreto tendría un problema: `conv` recibiría 8 capas de
+composición no lineal y las otras dos una sola, al mismo presupuesto. La
+profundidad no es solo el costo que `conv` paga por su alcance; es también una
+ventaja representacional. Dejarla como hiperparámetro con rangos idénticos honra
+lo que ya promete §5.4 —cada variante compite en su mejor forma— sin pretender
+que la profundidad sea neutral.
+
+**Nota de nomenclatura.** `k` se usó en este documento para dos cosas distintas:
+el ancho de la ventana local en duraciones (`k = 4`, §6.6) y el tamaño del kernel
+convolucional (5 en la extracción, 3 en la pila dilatada). En el código conviene
+`K_DURACIONES` para el primero.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -1097,6 +1229,10 @@ Actualizado al 10 de septiembre de 2026.
 - Nivelación del presupuesto: 500.000–600.000 parámetros para el mecanismo más
   sus proyecciones, con ancho interno propio por variante y dos proyecciones de
   kernel 1 para entrar y salir del ancho compartido (§5.7).
+- Etapa de extracción compartida: `C_comp = 64`, dos bloques por rama de dos
+  convoluciones k=5 más maxpool, campo receptivo 28 bins (§5.8).
+- Las dos ramas nunca se mezclan, y la profundidad del mecanismo es fija en
+  `conv` (8 global, 5 local) e hiperparámetro de Optuna en las otras dos (§5.9).
 
 **Pendiente inmediato**
 
@@ -1106,10 +1242,11 @@ Actualizado al 10 de septiembre de 2026.
   presupuesto (§5.7). Quedan:
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
     cuánto vale `C_comp`, que según §5.7 conviene chico.
-  - **La cabeza de fusión compartida**: cómo se combinan las dos vistas y con
-    qué profundidad.
+  - **La cabeza de fusión compartida**: qué pooling reduce cada rama a un vector
+    y con qué profundidad se combinan las dos vistas.
   - **El espacio de búsqueda de Optuna**: qué hiperparámetros y con qué rangos,
-    idénticos para las tres variantes.
+    idénticos para las tres variantes. Incluye el número de capas del mecanismo
+    en `attention` y `recurrence` (§5.9).
   - **La tolerancia del presupuesto**: el ancho de capa es entero y no cae exacto
     en el objetivo.
 

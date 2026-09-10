@@ -429,7 +429,7 @@ def main():
         "después sean atribuibles al mecanismo y a nada más.")
 
     paso(doc, "2.1", "Definir la estructura de las tres redes",
-         bloquea="2.2, 2.3, 2.4, 2.5", estado="3 decisiones tomadas, 4 abiertas")
+         bloquea="2.2, 2.3, 2.4, 2.5", estado="5 decisiones tomadas, 3 abiertas")
     txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
              "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
              "para el detalle de lo que falta decidir.")
@@ -460,6 +460,27 @@ def main():
          "convolución, y la etapa compartida entrega un solo ancho. budget.py "
          "tiene que contar las proyecciones: dependen de C_mec, y sin ellas las "
          "tres se pasarían del presupuesto en distinta medida.", VERDE)
+    nota(doc, "TOMADA — LA ETAPA DE EXTRACCIÓN COMPARTIDA",
+         "C_comp = 64, con dos bloques por rama de dos convoluciones k=5 más "
+         "maxpool: 2001→1000→500 y 201→100→50. Cuesta 36.192 parámetros por rama. "
+         "Campo receptivo 28 bins, que es lo que alcanza a ver un tránsito entero "
+         "en la vista local, donde k=4 lo fija en ~25 bins para todas las "
+         "estrellas. Con una sola convolución por bloque el RF sería 16 y no "
+         "llegaría. RF 40 se evaluó y se descartó: gana 4,8 puntos de cobertura "
+         "local, casi todos en ventanas recortadas, y la extracción empezaría a "
+         "hacer contexto. C_comp = 64 da capacidad 500×64 = 32.000, el doble de "
+         "AstroNet, porque §5.5 dejó L en 500 en vez de comprimir a 62.", VERDE)
+    nota(doc, "TOMADA — LAS RAMAS Y LA PROFUNDIDAD DEL MECANISMO",
+         "Invariante: las dos ramas nunca se mezclan. Cada una tiene su "
+         "extracción, su mecanismo y su proyección, y se juntan solo en la "
+         "cabeza. El presupuesto se reparte entre ambas, de modo que C_mec baja "
+         "un 30%. Profundidad del mecanismo: conv fija en 8 bloques para la "
+         "global y 5 para la local, porque para la convolución la profundidad ES "
+         "el alcance; attention y recurrence con el número de capas como "
+         "hiperparámetro de Optuna con rangos idénticos, porque una sola capa ya "
+         "cubre toda la secuencia y apilar agrega capacidad, no cobertura. "
+         "Fijar 1 por decreto le daría a conv 8 capas de composición contra 1 de "
+         "las otras, al mismo presupuesto.", VERDE)
     nota(doc, "RESTRICCIÓN MEDIDA QUE LIMITA ESTA DECISIÓN",
          "La atención es O(L²) en tiempo y en memoria; el BiLSTM es O(L). Medido en este "
          "equipo (CONTEXTO.md, sección 16): el cruce de costo entre ambos está cerca de "
@@ -631,17 +652,11 @@ def main():
     h2(doc, "Bloquean la fase 2")
     check(doc, "Tolerancia del presupuesto: el ancho de capa es entero y no cae "
                "exacto en el objetivo de 500-600 k.")
-    check(doc, "La etapa de extracción compartida: qué hay dentro de sus dos "
-               "bloques y cuánto vale C_comp, que conviene chico porque las "
-               "proyecciones cuestan proporcional a él.")
-    check(doc, "La cabeza de fusión compartida: cómo se combinan las dos vistas y "
-               "con qué profundidad.")
-    check(doc, "Si las dos ramas comparten los pesos del mecanismo o tienen cada "
-               "una los suyos. El objetivo 2 ya está cubierto —el mecanismo se "
-               "aplica a las dos vistas— pero falta decidir si es el mismo módulo "
-               "o dos instancias.")
+    check(doc, "La cabeza de fusión compartida: qué pooling reduce cada rama a un "
+               "vector y con qué profundidad se combinan las dos vistas.")
     check(doc, "Espacio de búsqueda de Optuna: qué hiperparámetros y con qué rangos, "
-               "idénticos para las tres variantes.")
+               "idénticos para las tres variantes. Incluye el número de capas del "
+               "mecanismo en attention y recurrence.")
 
     h2(doc, "Bloquean la fase 3")
     check(doc, "Número de semillas por variante. La estructura documentada asume 5 "
