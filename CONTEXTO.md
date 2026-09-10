@@ -486,28 +486,62 @@ binaria+centroide+efeméride 326; ruido+centroide+efeméride 160; ruido+centroid
 | Entrada total | 2.202 valores por muestra |
 | Volumen estimado | ~55 MB para las 6.280 muestras |
 
-**Ancho de la ventana local — criterio de AstroNet, ya verificado.** El valor es
-**k = 4 duraciones de tránsito a cada lado** del centro. Verificado en dos
+**Ancho de la ventana local: k = 4. DECIDIDO** (10 de septiembre de 2026). Se
+adopta el criterio del linaje AstroNet: **4 duraciones de tránsito a cada lado**
+del centro, es decir una ventana de 8 duraciones de ancho. Verificado en dos
 fuentes independientes: la sección 3.1 de Hernàndez-Carnerero et al. (2025), que
 implementa la metodología de Shallue & Vanderburg (2018), y el archivo
 `astro_cnn_model/configurations.py` del repositorio `google-research/exoplanet-ml`.
 
-| Vista | Bins | Paso Δ | Ancho δ |
-|---|---|---|---|
-| Global | 2001 | δ = Δ = período / 2001 | igual a Δ |
-| Local | 201 | Δ = 2k · duración / 201, con **k = 4** | δ = 0,16 · duración |
+**Las dos escalas del bineado.** `Δ` es el **paso** entre centros de bins
+consecutivos; `δ` es el **ancho** que abarca cada bin. No son lo mismo:
 
-El valor de cada bin es la **mediana** de los puntos que caen dentro; los bins
-vacíos se rellenan por interpolación lineal. Para comparar: ExoNet usa ±2,5
-duraciones y NewWorlds usaba ±3.
+| Vista | Bins | Paso Δ | Ancho δ | Relación |
+|---|---|---|---|---|
+| Global | 2001 | período / 2001 | igual a Δ | contiguos, sin solape |
+| Local | 201 | 2k · duración / 201 = 8d/201 ≈ 0,0398·d | 0,16 · duración | **δ/Δ ≈ 4: se solapan** |
 
-**Normalización de la vista, criterio del linaje AstroNet.** Restar la mediana de
-la vista y dividir por el valor absoluto del mínimo resultante — deja el fondo en
-0 y el punto más profundo del tránsito en −1. Difiere de la normalización robusta
-por percentiles de NewWorlds (`(flux − mediana) / (0,5 · (p84 − p16))`).
+En la vista local **los bins se solapan unas cuatro veces**: no es un histograma
+sino una mediana móvil de ventana `δ` y paso `Δ`. La razón es estadística — la
+vista local usa un 8% de la curva plegada pero igual quiere 201 bins, y sin
+solape muchos quedarían con dos o tres puntos. **Consecuencia a tener presente:
+la vista local viene suavizada por construcción, con bins adyacentes
+correlacionados y una resolución efectiva de ~4 bins, no 1.** Importa para la
+medición del campo receptivo del objetivo 4.
 
-*Ambos criterios quedan documentados, no adoptados: la decisión de replicarlos o
-apartarse de ellos sigue pendiente.*
+Por qué la ventana se mide en duraciones y no en días: `k` es adimensional, de
+modo que **el tránsito ocupa siempre la misma fracción de la vista local** en
+todas las estrellas. Con k=4 es el octavo central, 12,5%, unos 25 de los 201
+bins, sea cual sea el período. Sin esa normalización la red tendría que aprender
+la forma del tránsito a todas las escalas.
+
+| k | Ancho total | Fracción de tránsito | Bins de 201 | Quién |
+|---|---|---|---|---|
+| 2,5 | 5d | 20,0% | 40,2 | ExoNet |
+| 3 | 6d | 16,7% | 33,5 | NewWorlds |
+| **4** | **8d** | **12,5%** | **25,1** | **AstroNet, HC2025, esta tesis** |
+
+El valor de cada bin es la **mediana** de los puntos que caen dentro (robusta a
+rayos cósmicos); los bins vacíos se rellenan por interpolación lineal.
+
+Verificación numérica sobre KIC 757450 (K00889.01, Kepler-75 b — primera fila del
+catálogo, y la misma TCE de la Figura 2 del paper). P = 8,884923 d,
+d = 2,07004 h:
+
+```
+global   Δ = δ = 6,394 min      contiguos      tránsito = 19,4 de 2001 bins
+local    Δ = 4,943 min          δ = 19,872 min  δ/Δ = 4,02
+         ventana = ±8,280 h = ±0,345 d          tránsito = 25,1 de 201 bins
+```
+
+El bin global (6,4 min) es **más angosto que la cadencia de Kepler** (29,4 min):
+funciona solo porque las 164 órbitas de los cuatro años se superponen al plegar.
+
+**Pendiente de decidir: la normalización de la vista.** El criterio del linaje
+AstroNet es restar la mediana de la vista y dividir por el valor absoluto del
+mínimo resultante — deja el fondo en 0 y el punto más profundo del tránsito
+en −1. Difiere de la normalización robusta por percentiles de NewWorlds
+(`(flux − mediana) / (0,5 · (p84 − p16))`). Queda documentado, no adoptado.
 
 ### 6.7 Estado de la descarga
 

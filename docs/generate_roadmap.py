@@ -320,27 +320,49 @@ def main():
     h1(doc, "FASE 1 — Datos")
 
     paso(doc, "1.1", "Segunda mitad de la descarga",
-         bloquea="1.3", estado="pendiente")
+         bloquea="1.4", estado="pendiente")
     bullet(doc, "2.717 estrellas. Proyección: ~4 h y ~50 GB.")
     bullet(doc, "Requiere el disco externo D: conectado.")
     bullet(doc, "El proceso es idempotente: retoma donde quedó, según _indice.json.")
     bullet(doc, "Lanzar supervisado, con inhibición de suspensión, y restaurarla al terminar.")
     mono(doc, ["python scripts/01_build_dataset.py --destino D:/tesisNNexo/dv"])
 
-    paso(doc, "1.2", "Fijar el ancho de la ventana local",
-         bloquea="1.3", estado="decisión pendiente")
-    bullet(doc, "Es la última incógnita del plegado. ExoNet usa ±2,5 duraciones; "
-                "NewWorlds usaba ±3.")
-    bullet(doc, "El plan es replicar el criterio de AstroNet: hay que verificarlo en "
-                "el paper de Shallue & Vanderburg (2018) antes de escribir fold.py.")
+    paso(doc, "1.2", "Ancho de la ventana local",
+         estado="RESUELTO el 10-sep-2026: k = 4")
+    bullet(doc, "Se adopta el criterio del linaje AstroNet: cuatro duraciones de "
+                "tránsito a cada lado del centro, ventana de ocho duraciones de ancho.")
+    bullet(doc, "Verificado en dos fuentes independientes: la sección 3.1 de "
+                "Hernàndez-Carnerero et al. (2025) y el archivo configurations.py "
+                "del repositorio google-research/exoplanet-ml.")
+    bullet(doc, "El tránsito queda ocupando el octavo central de la vista local, "
+                "unos 25 de los 201 bins, para todas las estrellas.")
 
-    paso(doc, "1.3", "Escribir fold.py",
-         depende="1.1 y 1.2", bloquea="Fase 3", estado="pendiente")
+    paso(doc, "1.3", "Decidir la normalización de la vista",
+         bloquea="1.4", estado="decisión pendiente")
+    bullet(doc, "Criterio AstroNet: restar la mediana de la vista y dividir por el "
+                "valor absoluto del mínimo resultante. Fondo en 0, tránsito más "
+                "profundo en −1.")
+    bullet(doc, "Criterio NewWorlds: normalización robusta por percentiles, "
+                "(flux − mediana) / (0,5 · (p84 − p16)).")
+    bullet(doc, "Es la última incógnita que bloquea fold.py.")
+
+    paso(doc, "1.4", "Escribir fold.py",
+         depende="1.1 y 1.3", bloquea="Fase 3", estado="pendiente")
     bullet(doc, "Leer PHASE y LC_DETREND de la extensión TCE_<n> que indica koi_tce_plnt_num.")
-    bullet(doc, "Normalizar la fase por TPERIOD.")
-    bullet(doc, "Binear a 2001 bins (vista global) y 201 bins (vista local).")
-    bullet(doc, "Rellenar bins vacíos por interpolación lineal.")
+    bullet(doc, "Vista global: 2001 bins sobre PHASE en [−TPERIOD/2, +TPERIOD/2). "
+                "Paso y ancho iguales, Δ = δ = TPERIOD/2001. Bins contiguos.")
+    bullet(doc, "Vista local: 201 bins sobre PHASE en [−4·TDUR, +4·TDUR]. "
+                "Paso Δ = 8·TDUR/201, ancho δ = 0,16·TDUR. Los bins se solapan "
+                "unas cuatro veces: es una mediana móvil, no un histograma.")
+    bullet(doc, "Valor de cada bin: la mediana de los puntos que caen dentro. "
+                "Bins vacíos: interpolación lineal.")
     bullet(doc, "Salida estimada: ~55 MB para las 6.280 muestras.")
+    nota(doc, "VERIFICAR CONTRA UN ARCHIVO REAL",
+         "PHASE está en días y TDUR, en la cabecera del DVT, casi con seguridad en "
+         "horas — igual que koi_duration. Si es así hay que dividir por 24 antes de "
+         "usarla. Es un error que no rompe nada: deja una ventana 24 veces más ancha "
+         "y curvas locales que parecen planas. Comprobarlo antes de correr las 6.280 "
+         "muestras.")
 
     nota(doc, "NO USAR",
          "MODEL_INIT. Medido sobre KIC 1293031: dispersión fuera de tránsito de 0 ppm "
@@ -353,8 +375,8 @@ def main():
          "multi-planeta: el catálogo tiene 5.426 estrellas para 6.280 KOIs, de modo "
          "que 854 KOIs comparten estrella con otro.")
 
-    paso(doc, "1.4", "Verificar el conjunto plegado",
-         depende="1.3", estado="pendiente")
+    paso(doc, "1.5", "Verificar el conjunto plegado",
+         depende="1.4", estado="pendiente")
     bullet(doc, "Contar muestras por clase y confirmar que ninguna quedó con bins vacíos.")
     bullet(doc, "Inspeccionar visualmente un puñado de positivos y de negativos de cada "
                 "causa (binaria, ruido) para confirmar que el tránsito emerge.")
@@ -523,11 +545,11 @@ def main():
              "escribirse antes de resolverla.")
 
     h2(doc, "Bloquean la fase 1")
-    check(doc, "Ancho de la ventana local, en duraciones de tránsito. Verificar el "
-               "criterio de AstroNet en Shallue & Vanderburg (2018).")
     check(doc, "Normalización de la curva plegada: qué estadístico y en qué momento. "
                "En NewWorlds una inconsistencia entre entrenamiento e inferencia produjo "
-               "escalas 16 veces distintas.")
+               "escalas 16 veces distintas. Es la única que queda en esta fase.")
+    txt(doc, "Resuelta el 10 de septiembre de 2026: el ancho de la ventana local es "
+             "k = 4 duraciones a cada lado, criterio del linaje AstroNet.", italic=True)
 
     h2(doc, "Bloquean la fase 2")
     check(doc, "Presupuesto objetivo de parámetros entrenables, y tolerancia declarada.")
