@@ -330,7 +330,7 @@ mecanismo que integra el contexto de la curva:
 
 | Variante | Mecanismo | Referencia |
 |---|---|---|
-| `conv` | Profundidad convolucional | AstroNet, ExoMiner, DART-Vetter |
+| `conv` | Profundidad convolucional — pila dilatada residual (§5.6) | AstroNet, ExoMiner, DART-Vetter |
 | `attention` | Atención multi-cabezal | ExoNet |
 | `recurrence` | BiLSTM | Hernàndez-Carnerero, Thomas et al. |
 
@@ -402,13 +402,125 @@ Alternativas descartadas: profundidad simétrica de 3 bloques (global 250, local
 25), y profundidad asimétrica al estilo AstroNet (global 62, local 50), que era
 la más barata y la que replica la compresión de ~32× que converge el campo.
 
-**Lo que esta decisión destapa.** En AstroNet no hay mecanismo: la pila
-convolucional baja hasta 59 posiciones y **el aplanado hacia la capa densa es lo
-que integra el contexto global**. La variante `conv` de esta tesis necesita
-entonces algo que cumpla el mismo rol que la atención y la recurrencia —tomar una
-secuencia de `L × C` y devolver un vector fijo, usando solo convolución— y esa
-elección es la que determina si el campo receptivo cubre la vista entera, que es
-el objetivo 4. Queda pendiente.
+### 5.6 El mecanismo de cada variante — DECIDIDO
+
+Decidido el 10 de septiembre de 2026. Los tres son **operadores
+secuencia-a-secuencia con campo receptivo global**, seguidos del mismo pooling y
+la misma cabeza. Lo único que cambia es el operador:
+
+| Variante | Mecanismo | Forma |
+|---|---|---|
+| `conv` | Pila de 8 bloques residuales dilatados, kernel 3, dilataciones 1·2·4·8·16·32·64·128 | `L×C → L×C` |
+| `attention` | Atención multi-cabezal | `L×C → L×C` |
+| `recurrence` | BiLSTM | `L×C → L×2H` |
+
+**Por qué dilatadas en `conv`.** En AstroNet no hay mecanismo: la pila baja hasta
+59 posiciones y el aplanado hacia la densa integra el contexto. Esa salida está
+cerrada acá porque **la cabeza de fusión es compartida**: si el mecanismo de
+`conv` fuera aplanar más una densa, tendría una capa densa que las otras dos no
+tienen, y estarías comparando *atención+cabeza* contra *BiLSTM+cabeza* contra
+*solo cabeza*.
+
+La convolución es local, así que necesita profundidad para alcanzar contexto
+global. Con kernel 3, el campo receptivo crece **linealmente** al apilar
+(`RF = 1 + 2n`): harían falta **250 capas** para cubrir 500 pasos. Duplicando la
+dilatación en cada capa crece **exponencialmente** (`RF = 2ⁿ⁺¹ − 1`):
+
+```
+capa       1    2    3    4    5     6     7     8
+dilatación 1    2    4    8   16    32    64   128
+RF         3    7   15   31   63   127   255   511
+                              ↑                 ↑
+                       cubre la local    cubre la global
+                          (50)              (500) ✓
+```
+
+Dilatar **no cuesta parámetros**: un `Conv1d(C, C, k=3, dilation=128)` tiene los
+mismos pesos que uno con `dilation=1`. Solo cambia de dónde lee.
+
+**Residual** porque ocho capas apiladas se entrenan mal: el gradiente se atenúa
+al atravesarlas. Con `y = x + F(x)` el bloque aprende la corrección, y si no
+sirve puede volverse transparente. El atajo es la identidad, sin parámetros.
+
+**Sin gridding.** Las pilas dilatadas pueden dejar el campo receptivo ancho pero
+con agujeros si las dilataciones no incluyen el 1. Con la progresión 1·2·4·8… no
+ocurre: verificado trazando las conexiones capa por capa — con 4 capas se
+alcanzan **31 de 31** posiciones, ninguna afuera. **`receptive.py` debe medir
+cobertura además de alcance**, para detectar ese modo de fallo.
+
+Alternativa descartada: apilar bloques con pooling hasta `L = 1`
+(`500→250→…→1`). Es más barata y también cubre todo, pero sería un operador de
+*submuestreo* mientras las otras dos preservan el largo. Esa diferencia
+estructural se sumaría a la del mecanismo y después no podría separarse en el
+análisis.
+
+### 5.7 Nivelación del presupuesto — DECIDIDO
+
+Decidido el 10 de septiembre de 2026.
+
+**El presupuesto es de 500.000 a 600.000 parámetros por arquitectura**, aplicado
+al **mecanismo más sus proyecciones**. La etapa de extracción y la cabeza se
+suman por encima. Es defendible porque **la extracción y la cabeza son idénticas
+en las tres variantes**: son una constante común que no afecta la comparación. Lo
+que hay que igualar es lo que difiere.
+
+**El problema.** A un mismo ancho `C` los tres mecanismos pesan muy distinto, y a
+un mismo presupuesto cada uno requiere un ancho distinto:
+
+| `C` | conv dilatada | BiLSTM | atención |
+|---:|---:|---:|---:|
+| 64 | 99.840 | 66.048 | 16.640 |
+| 128 | 396.288 | 263.168 | 66.048 |
+
+Despejando para 100.000 parámetros: conv `C=64`, BiLSTM `C=78`, atención
+`C=157`. **La atención recibe 2,5× los canales de la convolución**, y esa razón
+se mantiene en todos los presupuestos porque los tres crecen como `C²` con
+constantes distintas.
+
+Pero si la etapa de extracción es compartida e idéntica, entrega **un solo
+`C_comp`** a las tres. Las dos cosas no pueden ser ciertas a la vez.
+
+**La solución: cada mecanismo tiene su propio ancho interno.**
+
+```
+(L, C_comp) → proyección de entrada → (L, C_mec) → MECANISMO → (L, C_mec)
+            → proyección de salida  → (L, C_comp) → pooling → cabeza compartida
+```
+
+Una **proyección** es un `Conv1d(C_in, C_out, kernel_size=1)`: recombina los
+canales en cada posición sin tocar el largo de la secuencia. La de entrada existe
+porque la etapa compartida entrega un ancho único; la de salida, porque la cabeza
+de fusión también es compartida y debe recibir la misma forma de las tres.
+
+**Lo que cuestan**, con `C_comp = 64` y 460.000 para el mecanismo:
+
+| Variante | `C_mec` | Mecanismo | Proyecciones | % en proyecciones |
+|---|---:|---:|---:|---:|
+| conv dilatada | 135 | 440.640 | 17.479 | 3,8% |
+| BiLSTM | 165 | 436.920 | 21.349 | 4,7% |
+| atención | 322 | 416.024 | 41.602 | **9,1%** |
+
+No es parejo: la atención paga el doble que la convolución, porque las
+proyecciones cuestan `C_comp × C_mec` y ella necesita ser más ancha.
+**Consecuencia: `C_comp` conviene chico.** Con `C_comp = 96` la atención se va al
+13,3% en pura conversión; con 48, baja al 6,9%.
+
+**`budget.py` debe contar las proyecciones.** No puede despejar `C_mec` mirando
+solo el mecanismo, porque las proyecciones dependen de `C_mec`:
+
+```
+f(C_mec) + 2·C_comp·C_mec + C_mec + C_comp  ≤  presupuesto
+```
+
+Si las olvidara, las tres se pasarían del presupuesto en distinta medida, y la
+atención el doble que las otras.
+
+**Objeción anticipada para la defensa.** Meter una convolución de kernel 1 en las
+variantes `attention` y `recurrence` no las contamina: **un kernel 1 no tiene
+campo receptivo**, mira una sola posición y no puede hacer nada del trabajo de
+integrar contexto, que es lo que se compara. Es un cambio de base. Las
+proyecciones Q, K, V de cualquier transformer son exactamente esto. Además están
+en las tres variantes por igual.
 
 ## 6. Los datos
 
@@ -980,14 +1092,26 @@ Actualizado al 10 de septiembre de 2026.
   calculado sobre el fold de entrenamiento real (§6.8).
 - Punto de inserción del mecanismo: profundidad simétrica de 2 bloques por rama,
   global 500 y local 50 al llegar al mecanismo (§5.5).
+- Mecanismo de cada variante: pila de 8 bloques residuales dilatados para `conv`,
+  atención multi-cabezal para `attention`, BiLSTM para `recurrence` (§5.6).
+- Nivelación del presupuesto: 500.000–600.000 parámetros para el mecanismo más
+  sus proyecciones, con ancho interno propio por variante y dos proyecciones de
+  kernel 1 para entrar y salir del ancho compartido (§5.7).
 
 **Pendiente inmediato**
 
 - **Definir la estructura de las tres redes** — bloquea `models/`, `configs/` y
-  `budget.py`. Es el cuello de botella del proyecto, y ahora el único. De las
-  cinco decisiones que lo componen, la del punto de inserción ya está tomada
-  (§5.5). Quedan cuatro, empezando por qué constituye "el mecanismo" en la
-  variante `conv`.
+  `budget.py`. Es el cuello de botella del proyecto, y ahora el único. Tomadas:
+  punto de inserción (§5.5), mecanismo de cada variante (§5.6) y nivelación del
+  presupuesto (§5.7). Quedan:
+  - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
+    cuánto vale `C_comp`, que según §5.7 conviene chico.
+  - **La cabeza de fusión compartida**: cómo se combinan las dos vistas y con
+    qué profundidad.
+  - **El espacio de búsqueda de Optuna**: qué hiperparámetros y con qué rangos,
+    idénticos para las tres variantes.
+  - **La tolerancia del presupuesto**: el ancho de capa es entero y no cae exacto
+    en el objetivo.
 
 **Pendiente posterior**
 

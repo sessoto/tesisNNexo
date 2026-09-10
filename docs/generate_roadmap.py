@@ -429,7 +429,7 @@ def main():
         "después sean atribuibles al mecanismo y a nada más.")
 
     paso(doc, "2.1", "Definir la estructura de las tres redes",
-         bloquea="2.2, 2.3, 2.4, 2.5", estado="1 de 5 decisiones tomadas")
+         bloquea="2.2, 2.3, 2.4, 2.5", estado="3 decisiones tomadas, 4 abiertas")
     txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
              "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
              "para el detalle de lo que falta decidir.")
@@ -441,6 +441,25 @@ def main():
          "alternativa de 62 pasos, y ese costo cae casi entero sobre la variante "
          "recurrence, porque la atención a 500 pasos son 7,8 MB y unos 4 ms.",
          VERDE)
+    nota(doc, "TOMADA — EL MECANISMO DE CADA VARIANTE",
+         "Los tres son operadores secuencia-a-secuencia con campo receptivo "
+         "global, seguidos del mismo pooling y la misma cabeza. conv: pila de 8 "
+         "bloques residuales dilatados, kernel 3, dilataciones 1·2·4·8·16·32·64·"
+         "128, que dan RF 511 y cubren los 500 pasos de la vista global. Apilando "
+         "convoluciones normales harían falta 250 capas. attention: atención "
+         "multi-cabezal. recurrence: BiLSTM. La alternativa para conv era apilar "
+         "pooling hasta L=1, descartada por ser un operador de submuestreo "
+         "mientras las otras dos preservan el largo.", VERDE)
+    nota(doc, "TOMADA — NIVELACIÓN DEL PRESUPUESTO",
+         "500.000 a 600.000 parámetros por arquitectura, aplicados al mecanismo "
+         "más sus proyecciones; la extracción y la cabeza se suman por encima, "
+         "porque son idénticas en las tres variantes y no afectan la comparación. "
+         "Cada mecanismo tiene su propio ancho interno C_mec, al que se entra y "
+         "del que se sale con dos proyecciones de kernel 1. Hace falta porque a "
+         "igual presupuesto la atención necesita 2,5× los canales de la "
+         "convolución, y la etapa compartida entrega un solo ancho. budget.py "
+         "tiene que contar las proyecciones: dependen de C_mec, y sin ellas las "
+         "tres se pasarían del presupuesto en distinta medida.", VERDE)
     nota(doc, "RESTRICCIÓN MEDIDA QUE LIMITA ESTA DECISIÓN",
          "La atención es O(L²) en tiempo y en memoria; el BiLSTM es O(L). Medido en este "
          "equipo (CONTEXTO.md, sección 16): el cruce de costo entre ambos está cerca de "
@@ -610,17 +629,17 @@ def main():
              "fold.py corrió el 10 de septiembre de 2026.", italic=True)
 
     h2(doc, "Bloquean la fase 2")
-    check(doc, "Presupuesto objetivo de parámetros entrenables, y tolerancia declarada.")
-    check(doc, "Qué constituye 'el mecanismo' en la variante conv. En AstroNet no "
-               "hay mecanismo: el aplanado hacia la densa es lo que integra el "
-               "contexto. La variante conv necesita algo que tome una secuencia de "
-               "L×C y devuelva un vector fijo usando solo convolución, y esa "
-               "elección determina si el campo receptivo cubre la vista entera.")
-    check(doc, "Cómo se aplica cada mecanismo a las dos vistas: ramas separadas, "
-               "pesos compartidos o concatenación previa. El objetivo 2 exige que sea "
-               "consistente y que cubra ambas.")
-    check(doc, "Profundidad de la etapa de extracción, igualada entre las tres, y con "
-               "qué unidad se mide esa profundidad.")
+    check(doc, "Tolerancia del presupuesto: el ancho de capa es entero y no cae "
+               "exacto en el objetivo de 500-600 k.")
+    check(doc, "La etapa de extracción compartida: qué hay dentro de sus dos "
+               "bloques y cuánto vale C_comp, que conviene chico porque las "
+               "proyecciones cuestan proporcional a él.")
+    check(doc, "La cabeza de fusión compartida: cómo se combinan las dos vistas y "
+               "con qué profundidad.")
+    check(doc, "Si las dos ramas comparten los pesos del mecanismo o tienen cada "
+               "una los suyos. El objetivo 2 ya está cubierto —el mecanismo se "
+               "aplica a las dos vistas— pero falta decidir si es el mismo módulo "
+               "o dos instancias.")
     check(doc, "Espacio de búsqueda de Optuna: qué hiperparámetros y con qué rangos, "
                "idénticos para las tres variantes.")
 
