@@ -361,6 +361,55 @@ Cada arquitectura recibe su propia búsqueda de hiperparámetros, con idéntico
 número de pruebas e idénticos rangos. Cada variante compite en su mejor forma y
 la equivalencia del esfuerzo de ajuste queda declarada y es verificable.
 
+### 5.5 Punto de inserción del mecanismo — DECIDIDO
+
+Decidido el 10 de septiembre de 2026. El esqueleto compartido es:
+
+```
+vistas de entrada → [etapa convolucional compartida] → [MECANISMO] → [fusión] → logit
+```
+
+El mecanismo recibe un tensor de forma `(L, C)`. La decisión es cuánto vale `L`,
+es decir cuánto trabajo hace la etapa compartida antes de entregar la secuencia.
+
+**Profundidad simétrica, 2 bloques por rama:**
+
+| | Entrada | Al llegar al mecanismo | Compresión |
+|---|---:|---:|---:|
+| Vista global | 2001 | **500** | 4× |
+| Vista local | 201 | **50** | 4× |
+
+Las dos ramas llevan la misma profundidad de extracción. Es una afirmación más
+limpia de defender en una tesis sobre control experimental que justificar
+profundidades distintas por rama — aunque AstroNet mismo sea asimétrico (5
+bloques en la global, 2 en la local).
+
+**Costo estimado**, extrapolando linealmente entre los 50 y los 4000 pasos
+medidos en §16, de modo que vale como orden de magnitud:
+
+| | L = 500 | L = 62 (alternativa descartada) |
+|---|---:|---:|
+| s/batch (batch 16) | 0,122 | 0,015 |
+| s/época (5.819 muestras) | 44 | 5,5 |
+| 50 épocas, una corrida | 37 min | 4,6 min |
+| 15 corridas finales | **9,2 h** | 1,1 h |
+
+Unas 8× más caro, y la búsqueda de Optuna lo multiplica otra vez. **Ese costo
+cae casi entero sobre la variante `recurrence`**, que escala con L; la atención,
+pese a ser O(L²), a 500 pasos son 7,8 MB de memoria y unos 4 ms — trivial.
+
+Alternativas descartadas: profundidad simétrica de 3 bloques (global 250, local
+25), y profundidad asimétrica al estilo AstroNet (global 62, local 50), que era
+la más barata y la que replica la compresión de ~32× que converge el campo.
+
+**Lo que esta decisión destapa.** En AstroNet no hay mecanismo: la pila
+convolucional baja hasta 59 posiciones y **el aplanado hacia la capa densa es lo
+que integra el contexto global**. La variante `conv` de esta tesis necesita
+entonces algo que cumpla el mismo rol que la atención y la recurrencia —tomar una
+secuencia de `L × C` y devolver un vector fijo, usando solo convolución— y esa
+elección es la que determina si el campo receptivo cubre la vista entera, que es
+el objetivo 4. Queda pendiente.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -526,7 +575,108 @@ la forma del tránsito a todas las escalas.
 | **4** | **8d** | **12,5%** | **25,1** | **AstroNet, HC2025, esta tesis** |
 
 El valor de cada bin es la **mediana** de los puntos que caen dentro (robusta a
-rayos cósmicos); los bins vacíos se rellenan por interpolación lineal.
+rayos cósmicos). **Los bins vacíos se rellenan con la mediana global de la
+curva**, como hace AstroNet (`generate_view`: *"Empty bins fall back to the
+global median"*). No se interpola: la interpolación lineal que decía este
+documento venía de Hernàndez-Carnerero, pero ellos la introducen como una de las
+tres modificaciones **para TESS**, no para Kepler.
+
+Medido sobre 400 KOIs al azar, los bins vacíos son bimodales: el 94,5% de las
+muestras no tiene ninguno, y un ~2% tiene muchísimos, hasta 1.368 de 2001. Dos
+mecanismos distintos los producen:
+
+- **Período corto.** Con P = 0,651 d el bin global mide `P/2001` = 0,47 min
+  contra una cadencia de 29,4 min. Hay aliasing entre período y cadencia: las
+  fases caen sobre una red discreta y quedan huecos.
+- **Período largo.** Con 4 a 10 órbitas en toda la misión, la cobertura de fase
+  es genuinamente escasa (150–400 d: 95,3 bins vacíos en promedio).
+
+Interpolar sobre un hueco de cientos de bins inventaría una tendencia que nadie
+observó; la mediana dice "acá no hay medición, asumimos línea de base". Ese ~2%
+de muestras queda degradado con cualquiera de los dos métodos: es candidato
+natural para el análisis de errores del objetivo 7.
+
+**Ventana envolvente.** Cuando `8·d ≥ P` la ventana local pedida es más ancha que
+la órbita disponible, porque la curva plegada solo tiene una órbita de fase.
+AstroNet la recorta, y esta tesis replica ese criterio:
+
+```python
+t_min = max(-period / 2, -duration * num_durations)
+t_max = min( period / 2,  duration * num_durations)
+```
+
+Afecta a **455 muestras, el 7,8%**. Consecuencia a tener presente: para esas
+muestras la vista local cubre toda la órbita, pierde su carácter de zoom y se
+vuelve redundante con la global; además el tránsito deja de ocupar el octavo
+central, rompiendo justo para ellas la invariancia que `k = 4` provee. Si en el
+objetivo 7 aparece que las variantes fallan distinto en período corto, este es el
+primer sospechoso.
+
+### 6.6.1 Dos convenciones del formato DVT, verificadas contra archivos reales
+
+Ninguna de las dos está en la documentación que teníamos, y ambas rompen el
+plegado en silencio si se ignoran.
+
+**`PHASE` está en días, pero su rango es `[−P/4, +3P/4)`, no `[−P/2, +P/2)`.**
+Verificado en tres estrellas con períodos de 8,5 a 331,6 días — es sistemático.
+El tránsito sí está en `PHASE = 0` (el mínimo de `MODEL_INIT` cae en −0,00007,
++0,00007 y +0,0035 respectivamente). Hay que **envolver la fase** antes de
+binear:
+
+```python
+fase = (fase + periodo / 2) % periodo - periodo / 2
+```
+
+Sin eso, los primeros 500 bins de la vista global quedan vacíos y el último
+cuarto de los datos se descarta. Sin error y sin aviso: 2001 números plausibles
+y mal.
+
+**`TDUR` en la cabecera está en HORAS**, mientras que `PHASE` está en días. La
+cabecera lo declara (`transit duration [hr]`) y coincide con `koi_duration`.
+
+**`TDUR` y `koi_duration` discrepan.** Son dos ajustes de la misma cantidad
+física, de entregas distintas. Sobre 593 muestras: mediana de la razón 1,0045,
+pero p5 = 0,559 y p95 = 1,333. Discrepan sobre si la ventana es envolvente en 41
+de 593 casos. **`fold.py` usa `TDUR`**, que es el parámetro del mismo producto DV
+cuya columna `PHASE` se está usando; mezclar fuentes sería peor.
+
+### 6.6.2 Estado del plegado — COMPLETO
+
+Ejecutado el 10 de septiembre de 2026, 12,6 min sobre los 5.005 DVT.
+
+```
+CONCILIACIÓN            con archivo            5.819
+                        sin DVT en MAST          424
+                        sin la extensión TCE      37
+                        suma                   6.280  = catálogo ✓
+                        archivos huérfanos         0
+
+CONJUNTO FINAL          positivos              2.733
+                        negativos              3.086
+                        TOTAL                  5.819   razón neg:pos = 1,129
+                        estrellas anfitrionas  4.985
+                        volumen                  186 MB
+                        ventana recortada        455  (7,8%)
+```
+
+**Los 37 sin extensión TCE** piden un `TCE_<n>` que no existe en el DVT de su
+estrella: `koi_tce_plnt_num` viene de la tabla `cumulative` y el producto en MAST
+no siempre tiene esa extensión. No es un fallo del código, es desfase de
+entregas del pipeline. Son irrecuperables.
+
+**El nombre de archivo incluye `kepoi_name`** porque `(kepid, tce_ext)` **no es
+clave única**: dos KOIs distintos pueden compartir `koi_tce_plnt_num` en la misma
+estrella. Ocurre con K01236.03 y K01236.04 en KIC 6677841, con períodos de 54,4 y
+98,4 d. Sin `kepoi_name`, el segundo sobrescribe al primero en silencio — la
+misma clase de fallo que el `drop_duplicates` de NewWorlds (§13). Verificado que
+`kepoi_name` es única en las 6.280 filas.
+
+```
+data/folded/KIC_000757450_TCE_1_K00889.01_label1.csv
+```
+
+**Normalización, verificada sobre 60 muestras al azar:** mediana exactamente 0,
+mínimo exactamente −1, sin NaN, 2001 + 201 valores. Cero con problemas.
 
 Verificación numérica sobre KIC 757450 (K00889.01, Kepler-75 b — primera fila del
 catálogo, y la misma TCE de la Figura 2 del paper). P = 8,884923 d,
@@ -813,7 +963,10 @@ Actualizado al 10 de septiembre de 2026.
 - `src/tesisnnexo/data/dv_download.py` — descarga por lotes, idempotente.
 - `scripts/01_build_dataset.py` — orquestador con inhibición de suspensión.
 - **Descarga completa: 5.005 estrellas con DVT, 95,2 GB, 8,26 h en dos tandas.**
-  Conjunto de trabajo: 5.856 KOIs, razón neg:pos = 1,14. Ver §6.7.
+  Ver §6.7.
+- **`src/tesisnnexo/data/fold.py` — FASE 1 CERRADA.** 5.819 muestras plegadas y
+  conciliadas contra el catálogo, sin huérfanos ni colisiones. Razón
+  neg:pos = 1,129. Ver §6.6.2.
 
 **Decidido**
 
@@ -821,17 +974,20 @@ Actualizado al 10 de septiembre de 2026.
   de bin (§6.6).
 - Normalización de la vista: criterio AstroNet, cada vista por separado, sin
   escalar de profundidad (§6.6).
+- Bins vacíos: mediana global de la curva, no interpolación (§6.6).
+- Ventana envolvente: recortada a ±P/2, como AstroNet (§6.6).
 - Partición agrupada por `kepid` con `StratifiedGroupKFold`, y `pos_weight`
   calculado sobre el fold de entrenamiento real (§6.8).
+- Punto de inserción del mecanismo: profundidad simétrica de 2 bloques por rama,
+  global 500 y local 50 al llegar al mecanismo (§5.5).
 
 **Pendiente inmediato**
 
-- **`fold.py`** — no lo bloquea ninguna decisión. Extraer `PHASE` y `LC_DETREND`
-  de la extensión que indica `koi_tce_plnt_num`, binear a 2001 y 201 y
-  normalizar. Verificar antes las unidades de `TDUR` contra un archivo real:
-  `PHASE` está en días y `TDUR` casi con seguridad en horas.
 - **Definir la estructura de las tres redes** — bloquea `models/`, `configs/` y
-  `budget.py`. Es el cuello de botella del proyecto.
+  `budget.py`. Es el cuello de botella del proyecto, y ahora el único. De las
+  cinco decisiones que lo componen, la del punto de inserción ya está tomada
+  (§5.5). Quedan cuatro, empezando por qué constituye "el mecanismo" en la
+  variante `conv`.
 
 **Pendiente posterior**
 

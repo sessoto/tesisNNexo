@@ -248,8 +248,10 @@ def main():
            ["scripts/01_build_dataset.py", "79 líneas; inhibe la suspensión"],
            ["Descarga COMPLETA", "5.005 estrellas con DVT (92,2%), 95,2 GB, "
                                  "8,26 h en dos tandas, sin errores"],
-           ["Conjunto de trabajo", "5.856 KOIs (2.735 pos / 3.121 neg), "
-                                   "razón neg:pos = 1,14"]],
+           ["Plegado COMPLETO", "5.819 muestras de 2.202 valores, conciliadas "
+                                 "contra el catálogo sin huérfanos"],
+           ["Conjunto de trabajo", "5.819 KOIs (2.733 pos / 3.086 neg) sobre "
+                                   "4.985 estrellas, razón neg:pos = 1,129"]],
           [2.3, 4.2])
 
     h2(doc, "Vacío (archivos de 0 bytes)")
@@ -277,8 +279,8 @@ def main():
           ["Fase", "Contenido", "Depende de", "Cierra cuando"],
           [["0. Respaldo  ✓", "Repositorio remoto y primer commit", "—",
             "CERRADA el 9-sep-2026"],
-           ["1. Datos", "Descarga (✓) y plegado a 2001+201 bins", "—",
-            "data/folded/ tiene 5.856 muestras"],
+           ["1. Datos  ✓", "Descarga y plegado a 2001+201 bins", "—",
+            "CERRADA el 10-sep-2026 · 5.819 muestras"],
            ["2. Arquitectura", "Las tres redes, presupuesto y campo receptivo", "—",
             "las tres variantes se instancian dentro de tolerancia"],
            ["3. Entrenamiento", "Búsqueda por variante y corridas con semillas", "1 y 2",
@@ -289,11 +291,10 @@ def main():
           [1.1, 2.3, 1.1, 2.0])
 
     nota(doc, "CUELLO DE BOTELLA",
-         "Las fases 1 y 2 son independientes entre sí y pueden avanzar en paralelo. "
-         "La fase 2 es la más larga y la única que no puede empezarse con trabajo "
-         "mecánico: exige decidir primero la estructura de las tres redes. Conviene "
-         "empezarla cuanto antes: con la descarga ya completa, es lo único que "
-         "bloquea trabajo.")
+         "Con la fase 1 cerrada, la fase 2 es el único frente abierto y el único "
+         "que bloquea trabajo. Es la más larga y la única que no puede empezarse "
+         "con trabajo mecánico: exige decidir la estructura de las tres redes. De "
+         "sus cinco decisiones, la del punto de inserción ya está tomada.")
 
     # ============================================================ 4
     doc.add_page_break()
@@ -332,8 +333,9 @@ def main():
          estado="COMPLETA el 10-sep-2026")
     bullet(doc, "5.005 estrellas con DVT de 5.426 (92,2%); 421 no lo tienen en MAST.")
     bullet(doc, "95,2 GB en D:/tesisNNexo/dv, 8,26 h en dos tandas, sin errores.")
-    bullet(doc, "Conjunto de trabajo resultante: 5.856 KOIs de 6.280 (93,2%) sobre "
-                "5.005 estrellas. 2.735 positivos y 3.121 negativos.")
+    bullet(doc, "KOIs con estrella descargada: 5.856 de 6.280 (93,2%). Tras el "
+                "plegado quedan 5.819, porque 37 piden una extensión TCE que el DVT "
+                "no tiene.")
     bullet(doc, "La razón neg:pos bajó de 1,29 a 1,14: las pérdidas cayeron casi "
                 "enteras del lado de los negativos.")
     bullet(doc, "Para rehacerla o completarla, el proceso es idempotente:")
@@ -369,7 +371,7 @@ def main():
          "entre entrenamiento e inferencia.", VERDE)
 
     paso(doc, "1.4", "Escribir fold.py",
-         bloquea="Fase 3", estado="DESBLOQUEADO — es lo que sigue")
+         estado="HECHO el 10-sep-2026 · 5.819 muestras")
     bullet(doc, "Leer PHASE y LC_DETREND de la extensión TCE_<n> que indica koi_tce_plnt_num.")
     bullet(doc, "Vista global: 2001 bins sobre PHASE en [−TPERIOD/2, +TPERIOD/2). "
                 "Paso y ancho iguales, Δ = δ = TPERIOD/2001. Bins contiguos.")
@@ -378,7 +380,11 @@ def main():
                 "unas cuatro veces: es una mediana móvil, no un histograma.")
     bullet(doc, "Valor de cada bin: la mediana de los puntos que caen dentro. "
                 "Bins vacíos: interpolación lineal.")
-    bullet(doc, "Salida estimada: ~51 MB para las 5.856 muestras.")
+    bullet(doc, "Salida real: 186 MB para las 5.819 muestras. El formato CSV "
+                "rellena la columna local con NaN hasta 2001 filas, de modo que el "
+                "90% de cada archivo es relleno. Se evaluó pasar a .npy (52 MB, "
+                "lectura 4× más rápida) y se decidió no hacerlo: cargar el dataset "
+                "entero cuesta 3 s en CSV, que no es cuello de botella de nada.")
     nota(doc, "VERIFICAR CONTRA UN ARCHIVO REAL",
          "PHASE está en días y TDUR, en la cabecera del DVT, casi con seguridad en "
          "horas — igual que koi_duration. Si es así hay que dividir por 24 antes de "
@@ -398,14 +404,21 @@ def main():
          "que 854 KOIs comparten estrella con otro.")
 
     paso(doc, "1.5", "Verificar el conjunto plegado",
-         depende="1.4", estado="pendiente")
-    bullet(doc, "Contar muestras por clase y confirmar que ninguna quedó con bins vacíos.")
-    bullet(doc, "Inspeccionar visualmente un puñado de positivos y de negativos de cada "
-                "causa (binaria, ruido) para confirmar que el tránsito emerge.")
+         estado="HECHO el 10-sep-2026")
+    bullet(doc, "Conciliación exacta: 5.819 con archivo + 424 sin DVT + 37 sin la "
+                "extensión TCE = 6.280, el catálogo entero. Cero huérfanos, cero "
+                "colisiones de nombre.")
+    bullet(doc, "60 muestras al azar: mediana 0, mínimo −1, sin NaN, 2001+201 "
+                "valores. Cero con problemas.")
+    bullet(doc, "Inspección visual de cinco casos: el secundario de una binaria "
+                "aparece en la vista global, y un negativo de ruido se delata ahí "
+                "aunque su vista local parezca un tránsito limpio.")
 
-    nota(doc, "CIERRE",
-         "data/folded/ contiene 5.856 muestras de 2.202 valores, y una inspección "
-         "visual confirma que la señal es visible en los positivos.", VERDE)
+    nota(doc, "CERRADA el 10 de septiembre de 2026",
+         "data/folded/ contiene 5.819 muestras de 2.202 valores. Positivos 2.733, "
+         "negativos 3.086, razón neg:pos 1,129, sobre 4.985 estrellas. 455 muestras "
+         "(7,8%) con la ventana local recortada por ser más ancha que la órbita.",
+         VERDE)
 
     # ============================================================ 6
     doc.add_page_break()
@@ -416,10 +429,18 @@ def main():
         "después sean atribuibles al mecanismo y a nada más.")
 
     paso(doc, "2.1", "Definir la estructura de las tres redes",
-         bloquea="2.2, 2.3, 2.4, 2.5", estado="decisión pendiente")
+         bloquea="2.2, 2.3, 2.4, 2.5", estado="1 de 5 decisiones tomadas")
     txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
              "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
-             "para el detalle de lo que hay que decidir.")
+             "para el detalle de lo que falta decidir.")
+    nota(doc, "TOMADA — PUNTO DE INSERCIÓN DEL MECANISMO",
+         "Profundidad simétrica, dos bloques por rama: la vista global llega al "
+         "mecanismo con 500 pasos y la local con 50. Las dos ramas llevan la misma "
+         "profundidad de extracción, que es más limpio de defender en una tesis "
+         "sobre control experimental. Costo estimado: unas 8× más que la "
+         "alternativa de 62 pasos, y ese costo cae casi entero sobre la variante "
+         "recurrence, porque la atención a 500 pasos son 7,8 MB y unos 4 ms.",
+         VERDE)
     nota(doc, "RESTRICCIÓN MEDIDA QUE LIMITA ESTA DECISIÓN",
          "La atención es O(L²) en tiempo y en memoria; el BiLSTM es O(L). Medido en este "
          "equipo (CONTEXTO.md, sección 16): el cruce de costo entre ambos está cerca de "
@@ -496,7 +517,7 @@ def main():
                 "sobre el fold de entrenamiento real. Solo en la pérdida de "
                 "entrenamiento, nunca en evaluación.")
     nota(doc, "POR QUÉ AGRUPAR — MEDIDO SOBRE EL CATÁLOGO",
-         "1.426 de los 5.856 KOIs (24,4%) viven en una estrella compartida, y 575 "
+         "1.426 de los KOIs (24,4%) viven en una estrella compartida, y 575 "
          "estrellas aportan más de un KOI (Kepler-90 aporta 7). Con partición "
          "aleatoria por instancia, la esperanza es de 125 de los 586 KOIs del test "
          "contaminados: el 21,4%. La probabilidad de que ninguna estrella quede "
@@ -581,17 +602,20 @@ def main():
     txt(doc, "No son trabajo de programación. Cada una bloquea código que no puede "
              "escribirse antes de resolverla.")
 
-    h2(doc, "Fase 1 — ninguna. Las dos se resolvieron el 10 de septiembre de 2026")
-    txt(doc, "El ancho de la ventana local es k = 4 duraciones a cada lado (paso 1.2), "
-             "y la normalización sigue el criterio AstroNet: restar la mediana y "
-             "dividir por el valor absoluto del mínimo, cada vista por separado, sin "
-             "escalar de profundidad (paso 1.3). Ambos criterios verificados en "
-             "Hernàndez-Carnerero et al. (2025) y en el repositorio de AstroNet. "
-             "fold.py ya no está bloqueado por ninguna decisión.", italic=True)
+    h2(doc, "Fase 1 — ninguna. La fase está cerrada")
+    txt(doc, "Ventana local k = 4 duraciones a cada lado; normalización por mediana y "
+             "mínimo absoluto, cada vista por separado; bins vacíos con la mediana "
+             "global de la curva; ventana envolvente recortada a ±P/2. Los cuatro "
+             "criterios son los de AstroNet, verificados contra su código fuente. "
+             "fold.py corrió el 10 de septiembre de 2026.", italic=True)
 
     h2(doc, "Bloquean la fase 2")
     check(doc, "Presupuesto objetivo de parámetros entrenables, y tolerancia declarada.")
-    check(doc, "Punto exacto de inserción del mecanismo dentro de la red.")
+    check(doc, "Qué constituye 'el mecanismo' en la variante conv. En AstroNet no "
+               "hay mecanismo: el aplanado hacia la densa es lo que integra el "
+               "contexto. La variante conv necesita algo que tome una secuencia de "
+               "L×C y devuelva un vector fijo usando solo convolución, y esa "
+               "elección determina si el campo receptivo cubre la vista entera.")
     check(doc, "Cómo se aplica cada mecanismo a las dos vistas: ramas separadas, "
                "pesos compartidos o concatenación previa. El objetivo 2 exige que sea "
                "consistente y que cubra ambas.")
@@ -662,17 +686,16 @@ def main():
 
     # ============================================================ 13
     h1(doc, "11. El siguiente paso")
-    txt(doc, "Al 10 de septiembre de 2026 la fase 0 está cerrada, la descarga está "
-             "completa y las decisiones de las fases 1 y 3 están tomadas. Quedan "
-             "dos frentes, y pueden avanzar en paralelo:")
-    bullet(doc, "Escribir fold.py (paso 1.4). No lo bloquea ninguna decisión ni "
-                "ningún dato: el bineado y la normalización están especificados por "
-                "completo y los 95,2 GB de DVT están en disco. Verificar primero las "
-                "unidades de TDUR contra un archivo real.")
-    bullet(doc, "Sentarse a definir la estructura de las tres redes (paso 2.1). Es lo "
-                "único que no puede delegarse ni paralelizarse, y es lo que hoy tiene "
-                "tres módulos y cuatro configuraciones esperando. Es el cuello de "
-                "botella del proyecto, y ahora el único.")
+    txt(doc, "Al 10 de septiembre de 2026 las fases 0 y 1 están cerradas y las "
+             "decisiones de la fase 3 están tomadas. Queda un solo frente:")
+    bullet(doc, "Definir la estructura de las tres redes (paso 2.1). Es lo único que "
+                "no puede delegarse ni paralelizarse, y es lo que tiene tres módulos "
+                "y cuatro configuraciones esperando. De sus cinco decisiones ya está "
+                "tomada la del punto de inserción; la siguiente es qué constituye el "
+                "mecanismo en la variante conv, que es la que determina si se cumple "
+                "el objetivo 4.")
+    bullet(doc, "Queda además el paso 0.3, rellenar README.md y pyproject.toml, que "
+                "no bloquea nada pero sigue pendiente.")
 
     # ---- salida ----
     salida = os.path.join(os.path.dirname(os.path.abspath(__file__)),
