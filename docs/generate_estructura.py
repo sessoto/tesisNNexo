@@ -164,7 +164,7 @@ def main():
         "│   │   ├── __init__.py",
         "│   │   ├── dv_download.py       MAST -> archivos DVT",
         "│   │   ├── koi_tce.py           cruce KOI <-> TCE",
-        "│   │   └── fold.py              PHASE -> 200 + 61 bins",
+        "│   │   └── fold.py              PHASE -> 2001 + 201 bins",
         "│   ├── models/",
         "│   │   ├── __init__.py",
         "│   │   ├── backbone.py          etapa convolucional compartida",

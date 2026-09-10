@@ -376,6 +376,15 @@ def main():
     txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
              "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
              "para el detalle de lo que hay que decidir.")
+    nota(doc, "RESTRICCIÓN MEDIDA QUE LIMITA ESTA DECISIÓN",
+         "La atención es O(L²) en tiempo y en memoria; el BiLSTM es O(L). Medido en este "
+         "equipo (CONTEXTO.md, sección 16): el cruce de costo entre ambos está cerca de "
+         "los 1.000 pasos, y a 16.000 pasos la atención ya no entra en memoria. La vista "
+         "global son 2001 bins, de modo que atender directamente sobre ella no es una "
+         "opción viable acá. La etapa convolucional inicial compartida, que el plan ya "
+         "incluye como control experimental, resulta ser además lo que hace ejecutable a "
+         "la variante attention. ExoNet aplica su atención sobre unos 31 pasos "
+         "comprimidos por esta misma razón.")
 
     paso(doc, "2.2", "models/backbone.py, blocks.py, build.py",
          depende="2.1", estado="pendiente")
@@ -434,6 +443,8 @@ def main():
     bullet(doc, "Sembrar random, numpy, torch y los workers del DataLoader.")
     bullet(doc, "Escribir metrics.json y config.yaml en la carpeta de la corrida, "
                 "y una línea en runs/index.csv.")
+    bullet(doc, "Registrar el tiempo por época en metrics.json. Queda solo anotado: "
+                "si se usa o no en el análisis se decide más adelante.")
     bullet(doc, "Partición por grupos según kepid: 854 KOIs comparten estrella con otro, "
                 "y separarlos sin agrupar produce fuga entre particiones.")
     nota(doc, "VENTAJA DEL ENTORNO",
@@ -441,35 +452,8 @@ def main():
          "(ya verificado). Para una tesis cuyo argumento es el control experimental, "
          "eso vale más que la velocidad que no se tiene.", VERDE)
 
-    paso(doc, "3.2", "Medir el costo por época antes de dimensionar la búsqueda",
-         depende="3.1", bloquea="3.3", estado="pendiente")
-    txt(doc, "Paso corto y obligatorio. No hay GPU: torch 2.11.0+cpu, CUDA no "
-             "disponible. El número de pruebas de Optuna y el número de semillas "
-             "dependen de este número, no al revés.")
-    bullet(doc, "Cronometrar una época de cada variante con el presupuesto ya fijado.")
-    bullet(doc, "Multiplicar por épocas, por pruebas, por tres variantes, por semillas.")
-    bullet(doc, "Si no cabe en el calendario, se recorta el número de pruebas, nunca el "
-                "número de semillas: sin semillas no hay desviación estándar y sin "
-                "desviación estándar la tesis no puede responder su pregunta.")
-    tabla(doc,
-          ["Referencia ya medida", "Valor"],
-          [["BiLSTM 64x2 bidireccional, forward, 4.000 pasos", "0,057 s"],
-           ["Entrenamiento, batch 16, 4.000 pasos, 3.324 muestras",
-            "0,976 s/batch — 3,4 min/época"],
-           ["Frontend conv + BiLSTM, 204.801 parámetros",
-            "1,27 s/batch — 4,4 min/época"],
-           ["Atención, 4.000 pasos", "0,234 s y 0,5 GB de memoria"],
-           ["Atención, 16.000 pasos", "no alcanza la memoria"]],
-          [3.7, 2.8])
-    nota(doc, "RESTRICCIÓN DE LA VARIANTE DE ATENCIÓN",
-         "El cruce de costo entre atención y BiLSTM está cerca de los 1.000 pasos. Con "
-         "la vista global de 2001 bins, la atención sobre la secuencia sin comprimir no "
-         "es viable en este hardware. La etapa convolucional inicial compartida no es "
-         "solo un control experimental: es lo que hace posible la variante attention. "
-         "ExoNet aplica su atención sobre unos 31 pasos comprimidos por la misma razón.")
-
-    paso(doc, "3.3", "Búsqueda de hiperparámetros por variante",
-         depende="3.2", estado="pendiente")
+    paso(doc, "3.2", "Búsqueda de hiperparámetros por variante",
+         depende="3.1", estado="pendiente")
     bullet(doc, "Un único archivo sweeps/study.db de Optuna, con un study por variante.")
     bullet(doc, "Idéntico número de pruebas e idénticos rangos para las tres.")
     bullet(doc, "El presupuesto de parámetros queda fuera del espacio de búsqueda.")
@@ -477,11 +461,18 @@ def main():
              "ajuste queda declarada y es verificable. Es la respuesta anticipada a la "
              "objeción de que alguna variante fue mejor ajustada que las otras.", italic=True)
 
-    paso(doc, "3.4", "Corridas finales con múltiples semillas",
-         depende="3.3", estado="pendiente")
+    paso(doc, "3.3", "Corridas finales con múltiples semillas",
+         depende="3.2", estado="pendiente")
     bullet(doc, "runs/<variante>/<fecha>_<etiqueta>/seed<n>/. Nada se sobrescribe.")
     bullet(doc, "sweeps/ es exploración; runs/ es solo el experimento final. No mezclar.")
     bullet(doc, "scripts/03_run_all.py orquesta la tanda completa.")
+    nota(doc, "LAS SEMILLAS NO SE TOCAN",
+         "El número de semillas no se recorta por ningún motivo. Sin semillas no hay "
+         "desviación estándar, y sin desviación estándar la tesis no puede responder su "
+         "pregunta: el objetivo 6 es determinar si las diferencias entre variantes "
+         "superan la variación atribuible al azar del entrenamiento. Si en algún momento "
+         "hay que reducir el alcance del experimento, se reduce el número de pruebas de "
+         "la búsqueda, nunca el número de semillas.")
 
     nota(doc, "CIERRE",
          "runs/index.csv tiene una línea por corrida, cada una rastreable hasta la "
@@ -491,7 +482,7 @@ def main():
     doc.add_page_break()
     h1(doc, "FASE 4 — Análisis")
 
-    paso(doc, "4.1", "analysis/aggregate.py", depende="3.4", estado="pendiente")
+    paso(doc, "4.1", "analysis/aggregate.py", depende="3.3", estado="pendiente")
     bullet(doc, "Media y desviación estándar de AUC-ROC, precisión, recall y F1 por variante.")
 
     paso(doc, "4.2", "analysis/significance.py", depende="4.1", estado="pendiente")
@@ -513,13 +504,6 @@ def main():
     bullet(doc, "La pregunta es si las tres variantes fallan en los mismos casos o en "
                 "casos distintos. Si fallan en los mismos, la diferencia de mecanismo "
                 "importa aún menos de lo que digan las métricas agregadas.")
-
-    paso(doc, "4.4", "Costo computacional como resultado", depende="3.4", estado="pendiente")
-    txt(doc, "Registrar tiempo por época y parámetros por variante. Hernàndez-Carnerero "
-             "et al. midieron 79 s por época con LSTM contra 5 s de AstroNet, entre 16 y "
-             "21 veces más. Si las tres variantes empatan en métricas, el costo pasa a "
-             "ser el criterio de decisión, y es exactamente la consecuencia práctica que "
-             "anuncia la propuesta.")
 
     # ============================================================ 9
     doc.add_page_break()
@@ -562,8 +546,7 @@ def main():
                "partición simple agrupada o validación cruzada.")
     check(doc, "Número de semillas por variante. La estructura documentada asume 5 "
                "(15 corridas en total).")
-    check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres. "
-               "Depende de la medición del paso 3.2.")
+    check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres.")
     check(doc, "Si se usa ensemble. Hernàndez-Carnerero promedia 10 modelos por "
                "configuración; hacerlo multiplicaría el costo por diez.")
 
@@ -579,8 +562,8 @@ def main():
             "conflicto una vez",
             "Fase 0, inmediata"],
            ["Sin GPU: tres variantes por búsqueda por semillas, todo en CPU",
-            "Medir el costo por época antes de dimensionar (3.2). Recortar pruebas, "
-            "nunca semillas"],
+            "Si hay que reducir el alcance, se recorta el número de pruebas de la "
+            "búsqueda, nunca el número de semillas"],
            ["La atención no escala a 2001 pasos: 16.000 pasos ya no alcanzan en memoria",
             "Comprimir con la etapa convolucional compartida, como hace ExoNet"],
            ["Los DVT viven en un disco externo que puede no estar conectado",
@@ -608,7 +591,7 @@ def main():
             "Paso 2.5 (receptive.py), verificado en 2.6"],
            ["5. Entrenar con datos y particiones idénticos, varias semillas, "
             "media y desviación estándar",
-            "Pasos 3.1 y 3.4; agregación en 4.1"],
+            "Pasos 3.1 y 3.3; agregación en 4.1"],
            ["6. Determinar si las diferencias superan el azar del entrenamiento",
             "Paso 4.2 (significance.py)"],
            ["7. Analizar errores por período, profundidad, radio y SNR",

@@ -4,7 +4,7 @@ Documento de contexto completo del proyecto de tesis y de su antecedente,
 NewWorlds. Todo dato numérico que aparece acá fue medido o consultado
 directamente; los valores tomados de la literatura están atribuidos.
 
-Última actualización: 8 de septiembre de 2026.
+Última actualización: 9 de septiembre de 2026.
 
 ---
 
@@ -463,6 +463,26 @@ prevalecer sobre `*.pth`.
 Límites de GitHub: 100 MiB por archivo (bloqueo), repositorio ideal bajo 1 GB,
 recomendado bajo 5 GB. Con ~1,5 MB por modelo y ~22 MB por tanda de 15 corridas,
 el margen es amplio.
+
+**Ramas.** Repositorio remoto: `https://github.com/sessoto/tesisNNexo` (privado).
+Dos ramas, sin `master`:
+
+| Rama | Contenido |
+|---|---|
+| **`produccion`** | Rama por defecto. Lo que se da por bueno: código que corre, documentación vigente y los resultados que respaldan la tesis. Se clona esto. |
+| **`experimental`** | Todo el trabajo en curso: diseño de las redes, código a medio escribir, pruebas que pueden no prosperar. |
+
+El trabajo se hace en `experimental` y se promueve a `produccion` cuando queda
+verificado. La dirección es siempre `experimental → produccion`; `produccion` no
+recibe commits directos salvo correcciones de documentación.
+
+Los nombres van **sin tilde**: `producción` se percent-codifica en las URLs de
+GitHub y, sobre Windows con OneDrive de por medio, la normalización Unicode puede
+hacer que la misma rama se vea como dos.
+
+Las corridas de `runs/final/`, que son las que respaldan los resultados, viven en
+`produccion`. Las tandas exploratorias y `sweeps/study.db` se acumulan en
+`experimental` mientras la búsqueda esté abierta.
 
 ## 8. Estado actual y pendientes
 
