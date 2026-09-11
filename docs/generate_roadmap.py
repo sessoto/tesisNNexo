@@ -429,7 +429,7 @@ def main():
         "después sean atribuibles al mecanismo y a nada más.")
 
     paso(doc, "2.1", "Definir la estructura de las tres redes",
-         bloquea="2.2, 2.3, 2.4, 2.5", estado="7 de 8 tomadas · falta la tolerancia")
+         bloquea="2.2, 2.3, 2.4, 2.5", estado="CERRADO el 10-sep-2026 · las 8 decisiones tomadas")
     txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
              "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
              "para el detalle de lo que falta decidir.")
@@ -506,6 +506,17 @@ def main():
          "Separar los estudios por variante elimina el sesgo de pruning, porque "
          "el podador compara contra la mediana de la propia familia. La "
          "persistencia es nativa de Optuna en sweeps/study.db.", VERDE)
+    nota(doc, "TOMADA — LA TOLERANCIA DEL PRESUPUESTO",
+         "Techo duro de 700.000 parámetros para la parte comparada —mecanismo "
+         "más proyecciones— y sin piso: budget.py toma el mayor C_mec que entre. "
+         "Como C_mec es entero el conteo nunca cae exacto, pero las tres quedan "
+         "pegadas al techo desde abajo, dentro de un 2,1% entre sí. El modelo "
+         "completo queda en unos 800.000, de los cuales el 86,8% es la parte "
+         "comparada. CRÍTICO para budget.py: C_mec no se puede despejar con una "
+         "fórmula analítica, hay que instanciar el módulo y contar. Las fórmulas "
+         "a mano erraban por abajo porque el BiLSTM de PyTorch tiene dos "
+         "vectores de sesgo y no uno, y porque las capas de normalización "
+         "cuentan.", VERDE)
     nota(doc, "RESTRICCIÓN MEDIDA QUE LIMITA ESTA DECISIÓN",
          "La atención es O(L²) en tiempo y en memoria; el BiLSTM es O(L). Medido en este "
          "equipo (CONTEXTO.md, sección 16): el cruce de costo entre ambos está cerca de "
@@ -517,7 +528,7 @@ def main():
          "comprimidos por esta misma razón.")
 
     paso(doc, "2.2", "models/backbone.py, blocks.py, build.py",
-         depende="2.1", estado="pendiente")
+         estado="HECHO el 10-sep-2026")
     bullet(doc, "backbone.py: la etapa convolucional inicial, idéntica en las tres variantes.")
     bullet(doc, "blocks.py: los tres mecanismos intercambiables (conv, attention, bilstm).")
     bullet(doc, "build.py: arma el modelo leyendo la configuración, sin ramas por variante.")
@@ -675,8 +686,6 @@ def main():
              "fold.py corrió el 10 de septiembre de 2026.", italic=True)
 
     h2(doc, "Bloquean la fase 2")
-    check(doc, "Tolerancia del presupuesto: el ancho de capa es entero y no cae "
-               "exacto en el objetivo de 500-600 k.")
 
     h2(doc, "Bloquean la fase 3")
     check(doc, "Número de semillas por variante. La estructura documentada asume 5 "

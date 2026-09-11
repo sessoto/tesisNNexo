@@ -458,11 +458,18 @@ análisis.
 
 Decidido el 10 de septiembre de 2026.
 
-**El presupuesto es de 500.000 a 600.000 parámetros por arquitectura**, aplicado
-al **mecanismo más sus proyecciones**. La etapa de extracción y la cabeza se
-suman por encima. Es defendible porque **la extracción y la cabeza son idénticas
-en las tres variantes**: son una constante común que no afecta la comparación. Lo
-que hay que igualar es lo que difiere.
+**El presupuesto es un techo duro de 700.000 parámetros** para el **mecanismo más
+sus proyecciones** — la parte que se compara. La etapa de extracción y la cabeza
+se suman por encima, llevando el modelo completo a unos 800.000. Es defendible
+porque **la extracción y la cabeza son idénticas en las tres variantes**: son una
+constante común que no afecta la comparación. Lo que hay que igualar es lo que
+difiere.
+
+**La tolerancia es el techo, y no hay piso** (decidido el 10 de septiembre de
+2026). `budget.py` toma el **mayor `C_mec` que entre bajo los 700.000**. Como
+`C_mec` es entero, el conteo nunca cae exacto; en la práctica las tres variantes
+quedan pegadas al techo desde abajo, dentro de un 2,1% entre sí, así que la
+igualación se mantiene sin necesidad de declarar un rango inferior.
 
 **El problema.** A un mismo ancho `C` los tres mecanismos pesan muy distinto, y a
 un mismo presupuesto cada uno requiere un ancho distinto:
@@ -722,34 +729,51 @@ global 2001×1 → [extracción 4 conv k=5, 2 maxpool] → 500×64 → [mecanism
 local   201×1 → [extracción 4 conv k=5, 2 maxpool] →  50×64 → [mecanismo] → [k=1 → 64] → pool ┘
 ```
 
-Anchos despejados con 560.000 para el mecanismo más sus proyecciones, sumando
-las dos ramas:
+Anchos despejados con el techo de 700.000 para la parte comparada, **contando
+por instanciación del módulo, no con fórmula** (ver más abajo):
 
-| Variante | Capas | `C_mec` | Usado |
-|---|---:|---:|---:|
-| `conv` | 8 / 5 | **116** | 559.364 |
-| `recurrence` | 1 | 126 | 558.812 |
-| `recurrence` | 2 | 81 | 558.866 |
-| `recurrence` | 3 | 64 | 552.192 |
-| `attention` | 1 | 248 | 558.128 |
-| `attention` | 2 | 178 | 555.844 |
-| `attention` | 3 | 146 | 552.884 |
+| Variante | Capas | `C_mec` | Comparado | Total |
+|---|---:|---:|---:|---:|
+| `conv` | 8 / 5 | **130** | 697.838 | 804.015 |
+| `recurrence` | 1 | 141 | 695.258 | 801.435 |
+| `recurrence` | 2 | 90 | 688.628 | 794.805 |
+| `recurrence` | 3 | 72 | 698.384 | 804.561 |
+| `attention` | 1 | 276 | 684.056 | 790.233 |
+| `attention` | 2 | 200 | 696.528 | 802.705 |
+| `attention` | 3 | 164 | 693.848 | 800.025 |
+
+**`budget.py` no puede despejar `C_mec` con una fórmula analítica: tiene que
+instanciar el módulo y contar.** Las fórmulas a mano erraban sistemáticamente por
+abajo, por tres motivos descubiertos al verificar `models/`:
+
+- **El BiLSTM de PyTorch tiene dos vectores de sesgo, no uno.** `bias_ih` y
+  `bias_hh` son separados, de modo que la fórmula correcta es
+  `2·4·(C·H + H² + 2H)`. Un `BiLSTM(126,126)` tiene 256.032 parámetros, no los
+  255.024 que daba la fórmula con un solo sesgo.
+- **Las capas de normalización cuentan.** Los cuatro `BatchNorm1d` por rama de la
+  extracción suman 768 entre las dos, y cada bloque de atención lleva un
+  `LayerNorm` que aporta 992.
+- Detalles de implementación de PyTorch en general.
+
+Instanciar cuesta milisegundos por candidato y elimina una clase entera de error
+silencioso — que sería el peor error posible en esta tesis, porque **el
+presupuesto igualado *es* el control experimental**.
 
 Se ve el intercambio que Optuna va a explorar en las dos variantes con
 profundidad libre: **más capas se pagan con menos ancho**. `conv` no tiene esa
 libertad, porque sus 8 y 5 bloques están anclados por el campo receptivo.
 
-**Reparto del modelo completo:**
+**Reparto del modelo completo** (variante `conv`, medido sobre el módulo real):
 
 ```
-extracción (2 ramas)                72.384    10,9%
-mecanismo + proyecciones           560.000    84,2%   <- lo que se iguala
-cabeza                              33.025     5,0%
+extracción (2 ramas)                73.152     9,1%
+mecanismo + proyecciones           697.838    86,8%   <- lo que se iguala
+cabeza                              33.025     4,1%
                                    -------
-TOTAL                              665.409
+TOTAL                              804.015
 ```
 
-**El 84,2% del modelo es la parte bajo comparación.** La extracción y la cabeza
+**El 86,8% del modelo es la parte bajo comparación.** La extracción y la cabeza
 son constantes comunes y marginales. Para contrastar: en HC2025 el mecanismo era
 el 85,4% del modelo, casi idéntico — pero sin control de presupuesto entre
 variantes, que es toda la diferencia.
@@ -1389,6 +1413,12 @@ Actualizado al 10 de septiembre de 2026.
 - **`src/tesisnnexo/data/fold.py` — FASE 1 CERRADA.** 5.819 muestras plegadas y
   conciliadas contra el catálogo, sin huérfanos ni colisiones. Razón
   neg:pos = 1,129. Ver §6.6.2.
+- **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
+  `blocks.py` (los tres mecanismos y el bloque dilatado residual),
+  `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
+  configuración). Verificado: formas correctas, extracción 2001→500 y 201→50 con
+  RF 28, dilataciones 1–128 en la rama global y 1–16 en la local, y **gradiente
+  no nulo en todos los parámetros** — cero pesos muertos.
 
 **Decidido**
 
@@ -1404,25 +1434,31 @@ Actualizado al 10 de septiembre de 2026.
   global 500 y local 50 al llegar al mecanismo (§5.5).
 - Mecanismo de cada variante: pila de 8 bloques residuales dilatados para `conv`,
   atención multi-cabezal para `attention`, BiLSTM para `recurrence` (§5.6).
-- Nivelación del presupuesto: 500.000–600.000 parámetros para el mecanismo más
-  sus proyecciones, con ancho interno propio por variante y dos proyecciones de
+- Nivelación del presupuesto: techo de 700.000 para el mecanismo más sus
+  proyecciones, con ancho interno propio por variante y dos proyecciones de
   kernel 1 para entrar y salir del ancho compartido (§5.7).
 - Etapa de extracción compartida: `C_comp = 64`, dos bloques por rama de dos
   convoluciones k=5 más maxpool, campo receptivo 28 bins (§5.8).
 - Las dos ramas nunca se mezclan, y la profundidad del mecanismo es fija en
   `conv` (8 global, 5 local) e hiperparámetro de Optuna en las otras dos (§5.9).
 - Cabeza de fusión: pooling promedio+máximo, concat 256, una capa oculta de 128
-  con dropout, salida lineal. 33.025 parámetros, el 5,0% del modelo (§5.10).
+  con dropout, salida lineal. 33.025 parámetros, el 4,1% del modelo (§5.10).
 - Espacio de búsqueda de Optuna, con los rangos de dropout corregidos contra las
   fuentes; una arquitectura a la vez, en tandas cortas, con podador conservador
   y persistencia nativa en `sweeps/study.db` (§5.12).
+- Tolerancia del presupuesto: techo duro de 700.000 para la parte comparada, sin
+  piso; `budget.py` toma el mayor `C_mec` que entre (§5.7).
+
+**Con esto el paso 2.1 queda cerrado: las ocho decisiones están tomadas.**
 
 **Pendiente inmediato**
 
-- **Definir la estructura de las tres redes** — bloquea `models/`, `configs/` y
-  `budget.py`. Es el cuello de botella del proyecto, y ahora el único. Tomadas:
-  punto de inserción (§5.5), mecanismo de cada variante (§5.6) y nivelación del
-  presupuesto (§5.7). Quedan:
+- **`budget.py`** — despejar `C_mec` por instanciación, y `scripts/02_match_budget.py`
+  que verifique las tres variantes contra el techo.
+- **`receptive.py`** — medir el campo receptivo por impulso, y también la
+  **cobertura**, para detectar huecos tipo *gridding*.
+- **`train.py`** y **`scripts/04_search.py`**, en ese orden.
+- **`configs/*.yaml`** — volcar las decisiones de §5.5 a §5.12.
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
     cuánto vale `C_comp`, que según §5.7 conviene chico.
   - **La tolerancia del presupuesto**: el ancho de capa es entero y no cae exacto
