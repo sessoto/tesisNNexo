@@ -893,6 +893,24 @@ Una tanda de 5 queda entre ~45 min, si se poda casi todo, y ~1 h 45 min, si no s
 poda nada. Una estimación anterior de 15 min por prueba era una extrapolación
 desde las mediciones del BiLSTM de NewWorlds y quedó corta.
 
+**Implementado en `scripts/04_search.py`** (11 de septiembre de 2026). Dos
+detalles que no son obvios:
+
+- **La semilla del muestreador es el número de pruebas previas del estudio.** TPE
+  arranca con pruebas aleatorias; con una semilla fija, cada tanda nueva
+  repetiría los mismos puntos aleatorios que la anterior. Verificado: dos tandas
+  de 3 y 2 pruebas dan 5 combinaciones distintas.
+- **La semilla de entrenamiento es la misma en todas las pruebas**
+  (`busqueda.semilla`, **PROPUESTO 0**, pendiente de confirmar), para que las
+  diferencias entre pruebas reflejen los hiperparámetros y no la inicialización.
+  La varianza entre semillas se mide en el experimento final.
+
+Dos protecciones del estudio real: falla si el espacio de búsqueda del YAML
+cambió respecto del registrado al crear el estudio —mezclar rangos rompería la
+promesa de §5.4—, y se niega a correr pruebas recortadas (`--epocas`, `--limite`)
+contra `study.db`. Verificado también que la poda corta de punta a punta: con un
+umbral inalcanzable, cada prueba se detiene en la primera época.
+
 ### 5.13 Campo receptivo medido — objetivo 4 verificado
 
 Medido el 10 de septiembre de 2026 con `receptive.py`: gradiente sobre el modelo
@@ -993,9 +1011,9 @@ el bloque `mecanismo` y en su espacio de búsqueda propio**.
 - **Reproducibilidad bit a bit verificada**: misma semilla, historias de pérdida
   y AUC idénticas; otra semilla, distintas.
 
-**Valores PROPUESTO, pendientes de confirmar.** El código no fija ninguno: todos
-se leen de `base.yaml`, donde están marcados. Están tomados de NewWorlds, que es
-la configuración que ya funcionó:
+**Valores de protocolo — CONFIRMADOS el 11 de septiembre de 2026.** El código no
+fija ninguno: todos se leen de `base.yaml`. Están tomados de NewWorlds, que es la
+configuración que ya funcionó:
 
 | Valor | Propuesto | De dónde sale |
 |---|---|---|
@@ -1610,6 +1628,9 @@ Actualizado al 10 de septiembre de 2026.
   difieren solo en el mecanismo; la partición quedó en `data/raw/particion.csv`;
   el entrenamiento es reproducible bit a bit, y a escala completa `conv` aprende
   (AUC de validación 0,978 tras una época, sin tunear). Ver §5.14.
+- **`scripts/04_search.py`** — una tanda de Optuna por invocación, reanudable.
+  Verificado contra una base de prueba: continúa entre tandas sin repetir
+  puntos, protege el estudio real y la poda funciona de punta a punta. Ver §5.12.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -1645,6 +1666,10 @@ Actualizado al 10 de septiembre de 2026.
   y persistencia nativa en `sweeps/study.db` (§5.12).
 - Tolerancia del presupuesto: techo duro de 700.000 para la parte comparada, sin
   piso; `budget.py` toma el mayor `C_mec` que entre (§5.7).
+- Protocolo de entrenamiento, confirmado el 11 de septiembre de 2026: Adam,
+  partición 80/10/10, selección por mejor AUC de validación, `ReduceLROnPlateau`
+  con paciencia 5 y factor 0,5, clipping 1,0, early stopping con paciencia 10, y
+  cinco semillas por variante (§5.14).
 
 **Con esto el paso 2.1 queda cerrado: las ocho decisiones están tomadas.**
 
@@ -1654,10 +1679,10 @@ Actualizado al 10 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **Confirmar los valores PROPUESTO de `base.yaml`** (§5.14) antes de la primera
-  búsqueda: optimizador, partición, selección, scheduler, clipping, early
-  stopping y número de semillas.
-- **`scripts/04_search.py`** — la búsqueda de Optuna, empezando por `conv`.
+- **Confirmar la semilla de entrenamiento de la búsqueda** (`busqueda.semilla`,
+  PROPUESTO 0, §5.12).
+- **Primera tanda de la búsqueda sobre `conv`**:
+  `python scripts/04_search.py --variante conv --trials 5`.
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
     cuánto vale `C_comp`, que según §5.7 conviene chico.
   - **La tolerancia del presupuesto**: el ancho de capa es entero y no cae exacto

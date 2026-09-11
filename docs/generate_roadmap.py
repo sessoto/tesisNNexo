@@ -624,7 +624,11 @@ def main():
          "eso vale más que la velocidad que no se tiene.", VERDE)
 
     paso(doc, "3.2", "Búsqueda de hiperparámetros por variante",
-         depende="3.1", estado="pendiente")
+         estado="script listo el 11-sep-2026 · tandas pendientes")
+    bullet(doc, "scripts/04_search.py corre una tanda por invocación y es reanudable: "
+                "python scripts/04_search.py --variante conv --trials 5. Verificado "
+                "que continúa entre tandas sin repetir puntos, que protege el "
+                "estudio real y que la poda funciona.")
     bullet(doc, "Un único archivo sweeps/study.db de Optuna, con un study por variante.")
     bullet(doc, "Idéntico número de pruebas e idénticos rangos para las tres.")
     bullet(doc, "El presupuesto de parámetros queda fuera del espacio de búsqueda.")
@@ -709,12 +713,15 @@ def main():
                "resuelva, como hizo HC2025.")
 
     h2(doc, "Bloquean la fase 3")
-    check(doc, "Confirmar los valores PROPUESTO de base.yaml, tomados de NewWorlds: "
-               "optimizador Adam, partición 80/10/10, selección por mejor AUC de "
-               "validación, ReduceLROnPlateau con paciencia 5, clipping de 1,0 y "
-               "early stopping con paciencia 10. El código no fija ninguno.")
-    check(doc, "Número de semillas por variante. La estructura documentada asume 5 "
-               "(15 corridas en total).")
+    check(doc, "Confirmar la semilla de entrenamiento de la búsqueda "
+               "(busqueda.semilla, PROPUESTO 0): la misma en todas las pruebas, para "
+               "que las diferencias reflejen los hiperparámetros y no la "
+               "inicialización.")
+    txt(doc, "Resuelto el 11 de septiembre de 2026: se confirmaron los valores de "
+             "protocolo tomados de NewWorlds —Adam, partición 80/10/10, selección por "
+             "mejor AUC de validación, ReduceLROnPlateau con paciencia 5, clipping 1,0 "
+             "y early stopping con paciencia 10— y cinco semillas por variante.",
+        italic=True)
     check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres.")
     check(doc, "Si se usa ensemble. Hernàndez-Carnerero promedia 10 modelos por "
                "configuración; hacerlo multiplicaría el costo por diez.")

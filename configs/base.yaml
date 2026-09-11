@@ -6,9 +6,8 @@
 #  es propio de cada una. Puestos lado a lado, son la evidencia de que el
 #  control experimental existió (CONTEXTO.md §7).
 #
-#  Los valores marcados PROPUESTO no fueron decididos todavía. Están tomados de
-#  NewWorlds, que es la configuración que ya funcionó, y quedan a confirmar
-#  antes de correr la búsqueda.
+#  Los valores de protocolo tomados de NewWorlds se confirmaron el 11 de
+#  septiembre de 2026 (CONTEXTO.md §5.14). Lo marcado PROPUESTO sigue pendiente.
 # ============================================================================
 
 datos:
@@ -22,9 +21,8 @@ datos:
 # scikit-learn ni del orden de lectura de los archivos.
 particion:
   archivo: data/raw/particion.csv
-  n_splits: 10          # PROPUESTO: fold 0 -> prueba, fold 1 -> validación,
-                        # resto -> entrenamiento = 80/10/10, las proporciones de
-                        # HC2025 con las que se hizo el análisis de fuga de §6.8
+  n_splits: 10          # fold 0 -> prueba, fold 1 -> validación, resto ->
+                        # entrenamiento = 80/10/10, las proporciones de HC2025
   random_state: 42
 
 extraccion:             # §5.8
@@ -39,26 +37,30 @@ cabeza:                 # §5.10
   oculta: 128
   dropout: 0.0          # lo propone Optuna
 
-entrenamiento:
-  optimizador: adam           # PROPUESTO: el de AstroNet, HC2025 y NewWorlds
+entrenamiento:          # §5.14
+  optimizador: adam           # el de AstroNet, HC2025 y NewWorlds
   lr: 1.0e-3                  # lo propone Optuna
   weight_decay: 0.0           # lo propone Optuna
   batch_size: 32              # lo propone Optuna
   epocas_busqueda: 20         # §5.12
   epocas_final: 50            # §5.12
-  seleccion: mejor_auc_val    # PROPUESTO: se conserva la época de mayor AUC en validación
-  scheduler:                  # PROPUESTO: el de NewWorlds
+  seleccion: mejor_auc_val    # se conserva la época de mayor AUC en validación
+  scheduler:                  # el de NewWorlds
     tipo: plateau
     paciencia: 5
     factor: 0.5
-  clip_grad: 1.0              # PROPUESTO: el de NewWorlds
-  paciencia: 10               # PROPUESTO: early stopping de NewWorlds, sobre AUC de validación
+  clip_grad: 1.0              # el de NewWorlds
+  paciencia: 10               # early stopping sobre AUC de validación
   umbral: 0.5                 # para precisión, recall y F1
-  semillas: [0, 1, 2, 3, 4]   # PROPUESTO: 5 por variante, 15 corridas finales
+  semillas: [0, 1, 2, 3, 4]   # 5 por variante, 15 corridas finales
 
 busqueda:               # §5.12
   almacenamiento: sqlite:///sweeps/study.db
   metrica: auc_val
+  semilla: 0            # PROPUESTO: la misma en todas las pruebas, para que las
+                        # diferencias reflejen los hiperparámetros y no la
+                        # inicialización. La varianza entre semillas se mide en
+                        # el experimento final.
   pruner:
     n_startup_trials: 5
     n_warmup_steps: 8

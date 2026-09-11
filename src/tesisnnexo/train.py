@@ -11,9 +11,9 @@ excepción acá, el control experimental se habría roto (CONTEXTO.md §7).
       → entrenamiento con pos_weight del fold de entrenamiento    (§6.8)
       → AUC de validación cada época; prueba solo en corridas finales
 
-Protocolo. Lo decidido está referenciado a CONTEXTO.md; lo marcado PROPUESTO en
-base.yaml sigue pendiente de confirmar, y este archivo no fija ninguno de esos
-valores: todos se leen de la configuración.
+Protocolo. Referenciado a CONTEXTO.md §5.14; los valores se confirmaron el 11 de
+septiembre de 2026, y este archivo no fija ninguno: todos se leen de la
+configuración.
 
   - Pérdida: `BCEWithLogitsLoss` con `pos_weight` = negativos/positivos del fold
     de entrenamiento, recalculado siempre desde el fold real. Solo en la pérdida
