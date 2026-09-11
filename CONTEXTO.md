@@ -467,9 +467,43 @@ difiere.
 
 **La tolerancia es el techo, y no hay piso** (decidido el 10 de septiembre de
 2026). `budget.py` toma el **mayor `C_mec` que entre bajo los 700.000**. Como
-`C_mec` es entero, el conteo nunca cae exacto; en la práctica las tres variantes
-quedan pegadas al techo desde abajo, dentro de un 2,1% entre sí, así que la
-igualación se mantiene sin necesidad de declarar un rango inferior.
+`C_mec` es entero, el conteo nunca cae exacto.
+
+**La cifra a declarar en la metodología es la cota sobre todo el espacio de
+búsqueda: 5,27%.** No la de un corte particular. `C_mec` se despeja a partir de
+lo que Optuna proponga, así que la configuración ganadora de cada variante no se
+conoce hasta terminar la búsqueda; lo que sí se garantiza de antemano es que
+**elija lo que elija Optuna, las tres quedan dentro de ese margen**:
+
+```
+mínimo   661.568   attention, 3 capas, 8 cabezales   (94,5% del techo)
+máximo   698.384   recurrence, 3 capas               (99,8% del techo)
+```
+
+Para dimensionarlo: Hernàndez-Carnerero comparan modelos que difieren en un
+factor de 3,2× en Kepler y 1,5× en TESS. Acá la diferencia máxima posible es del
+5,27%.
+
+**El peor caso lo produce la atención con muchos cabezales**, y es un sesgo
+interno que conviene tener declarado. La divisibilidad obliga a redondear `C_mec`
+al múltiplo inferior de `n_heads`:
+
+| Cabezales | `C_mec` (1 capa) | Aprovechamiento |
+|---:|---:|---:|
+| 2 | 278 | 99,1% |
+| 4 | 276 | 97,7% |
+| 8 | 272 | **95,1%** |
+
+Con 8 cabezales la atención compite con un 4% menos de parámetros que con 2, de
+modo que **Optuna podría preferir 2 cabezales no porque funcione mejor sino
+porque le rinde más presupuesto**. Se decidió no restringir el rango: acotarlo
+sería acotar el espacio que §5.4 promete que cada variante puede recorrer. Queda
+declarado y se revisará si el análisis lo justifica.
+
+**Para `conv` el presupuesto es determinista: `C_mec = 130` siempre.** No tiene
+profundidad libre —la ancla el campo receptivo— ni cabezales, de modo que en su
+búsqueda la arquitectura es idéntica en todas las pruebas y solo varían el
+learning rate, los dos dropouts, el weight decay y el batch size.
 
 **El problema.** A un mismo ancho `C` los tres mecanismos pesan muy distinto, y a
 un mismo presupuesto cada uno requiere un ancho distinto:
@@ -1413,6 +1447,11 @@ Actualizado al 10 de septiembre de 2026.
 - **`src/tesisnnexo/data/fold.py` — FASE 1 CERRADA.** 5.819 muestras plegadas y
   conciliadas contra el catálogo, sin huérfanos ni colisiones. Razón
   neg:pos = 1,129. Ver §6.6.2.
+- **`src/tesisnnexo/budget.py`** — despeja `C_mec` por búsqueda binaria sobre
+  instanciaciones reales. Verificado: monotonía estricta en las tres variantes
+  (lo que justifica la binaria), coincidencia exacta con el barrido lineal,
+  techo duro, divisibilidad por cabezales, y error claro si el techo es
+  inalcanzable. 0,08 s por variante.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -1453,8 +1492,8 @@ Actualizado al 10 de septiembre de 2026.
 
 **Pendiente inmediato**
 
-- **`budget.py`** — despejar `C_mec` por instanciación, y `scripts/02_match_budget.py`
-  que verifique las tres variantes contra el techo.
+- **`scripts/02_match_budget.py`** — verificar las tres variantes contra el techo
+  y contra el campo receptivo, en un solo reporte. Necesita `receptive.py`.
 - **`receptive.py`** — medir el campo receptivo por impulso, y también la
   **cobertura**, para detectar huecos tipo *gridding*.
 - **`train.py`** y **`scripts/04_search.py`**, en ese orden.
