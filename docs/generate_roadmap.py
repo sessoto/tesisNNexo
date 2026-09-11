@@ -429,7 +429,7 @@ def main():
         "después sean atribuibles al mecanismo y a nada más.")
 
     paso(doc, "2.1", "Definir la estructura de las tres redes",
-         bloquea="2.2, 2.3, 2.4, 2.5", estado="5 decisiones tomadas, 3 abiertas")
+         bloquea="2.2, 2.3, 2.4, 2.5", estado="6 decisiones tomadas, 2 abiertas")
     txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
              "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
              "para el detalle de lo que falta decidir.")
@@ -481,6 +481,18 @@ def main():
          "cubre toda la secuencia y apilar agrega capacidad, no cobertura. "
          "Fijar 1 por decreto le daría a conv 8 capas de composición contra 1 de "
          "las otras, al mismo presupuesto.", VERDE)
+    nota(doc, "TOMADA — LA CABEZA DE FUSIÓN",
+         "Pooling promedio + máximo por rama, concat 256, una capa oculta de 128 "
+         "con dropout y salida lineal: 33.025 parámetros, el 5,0% del modelo. El "
+         "pooling no destruye la posición porque el mecanismo ya la integró en "
+         "los canales. La capa oculta hace falta porque, al no mezclarse nunca "
+         "las ramas, la cabeza es el único lugar donde las dos vistas pueden "
+         "interactuar, y una cabeza lineal solo suma evidencia: no puede "
+         "representar 'profundo en la local Y sin secundario en la global'. Se "
+         "eligió la más chica que permite esa interacción, para dejarle el "
+         "trabajo al mecanismo. Descartadas: la de AstroNet (93% del modelo) y la "
+         "réplica de HC2025 (11,7%, y su ancho está tuneado para su "
+         "arquitectura).", VERDE)
     nota(doc, "RESTRICCIÓN MEDIDA QUE LIMITA ESTA DECISIÓN",
          "La atención es O(L²) en tiempo y en memoria; el BiLSTM es O(L). Medido en este "
          "equipo (CONTEXTO.md, sección 16): el cruce de costo entre ambos está cerca de "
@@ -652,8 +664,6 @@ def main():
     h2(doc, "Bloquean la fase 2")
     check(doc, "Tolerancia del presupuesto: el ancho de capa es entero y no cae "
                "exacto en el objetivo de 500-600 k.")
-    check(doc, "La cabeza de fusión compartida: qué pooling reduce cada rama a un "
-               "vector y con qué profundidad se combinan las dos vistas.")
     check(doc, "Espacio de búsqueda de Optuna: qué hiperparámetros y con qué rangos, "
                "idénticos para las tres variantes. Incluye el número de capas del "
                "mecanismo en attention y recurrence.")

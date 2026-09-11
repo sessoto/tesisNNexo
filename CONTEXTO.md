@@ -654,6 +654,106 @@ el ancho de la ventana local en duraciones (`k = 4`, §6.6) y el tamaño del ker
 convolucional (5 en la extracción, 3 en la pila dilatada). En el código conviene
 `K_DURACIONES` para el primero.
 
+### 5.10 La cabeza de fusión — DECIDIDO
+
+Decidido el 10 de septiembre de 2026.
+
+```
+rama → mecanismo → proyección (L × 64) → pooling promedio ┐
+                                       → pooling máximo   ┴→ 128 por rama
+
+concat de las dos ramas = 256
+  → Linear(256 → 128) → activación → dropout
+  → Linear(128 → 1) → sigmoide
+
+33.025 parámetros
+```
+
+**Pooling: promedio y máximo concatenados.** Aplanar no es viable —500 × 64 =
+32.000 valores por rama— y es lo que hace AstroNet, pero con 59 posiciones, no
+con 500. El promedio dice cuánto responde cada canal en toda la vista; el máximo,
+si existe *alguna* posición donde se dispara, que es el detector natural para
+"hay una caída profunda en algún lado".
+
+**Por qué el pooling no destruye la posición.** Normalmente preocuparía perder
+*dónde* pasan las cosas, y en esta tarea la posición es decisiva: una caída en
+fase 0 es el tránsito y una en 0,5 es un secundario. Pero **el mecanismo ya
+integró la posición**: con campo receptivo total, el vector de cada posición
+codifica "hay una caída en 0 y otra en 0,5". Esa información vive en los canales,
+no en el índice. Es justamente lo que compra un mecanismo de alcance global.
+
+**Por qué una capa oculta y no cero.** Como las dos ramas nunca se mezclan
+(§5.9), **la cabeza es el único lugar del modelo donde la vista global y la local
+pueden interactuar**. Una cabeza lineal solo suma evidencia; no puede representar
+*"profundo en la local Y sin secundario en la global → planeta"*, que es la
+conjunción que separa un planeta de una binaria eclipsante.
+
+Con una capa oculta sí: cada unidad calcula `relu(Σ wᵢxᵢ + b)` sobre las 256
+entradas de las dos vistas a la vez, y el umbral del ReLU convierte una suma en
+un "y". Son 128 detectores de conjunción, combinados linealmente a la salida.
+
+**Por qué 128 y no más.** Alternativas evaluadas, todas capaces de unir la
+información:
+
+| Cabeza | Parámetros | % del modelo |
+|---|---:|---:|
+| `Linear(256→1)`, sin oculta | 257 | 0,04% |
+| **1 × 128** | **33.025** | **5,0%** |
+| 1 × 256 | 66.049 | 9,6% |
+| 3 × 128 | 66.049 | 9,6% |
+| 3 × 150 (réplica de HC2025) | 84.001 | 11,7% |
+| 4 × 512 sobre aplanado (AstroNet) | ~9,3 M | 93% |
+
+Se eligió la más chica que permite interacción, por el principio de dejarle el
+trabajo al mecanismo. La de AstroNet queda descartada de plano: sería el 93% del
+modelo y la cabeza haría el trabajo que el experimento atribuye al mecanismo.
+
+Replicar la cabeza de HC2025 se consideró por comparabilidad y se descartó: ya
+difieren el preprocesamiento, las etiquetas, el criterio de negativos, la
+extracción, el punto de inserción y el mecanismo, de modo que igualar la cabeza
+no habilita una comparación directa. Y su ancho de 150 salió de la misma búsqueda
+empírica que sus 3 capas LSTM, tuneado para un concat de 150, no de 256.
+
+### 5.11 La arquitectura completa, y los anchos que despeja budget.py
+
+```
+global 2001×1 → [extracción 4 conv k=5, 2 maxpool] → 500×64 → [mecanismo] → [k=1 → 64] → pool ┐
+                                                                                              ├→ cabeza → logit
+local   201×1 → [extracción 4 conv k=5, 2 maxpool] →  50×64 → [mecanismo] → [k=1 → 64] → pool ┘
+```
+
+Anchos despejados con 560.000 para el mecanismo más sus proyecciones, sumando
+las dos ramas:
+
+| Variante | Capas | `C_mec` | Usado |
+|---|---:|---:|---:|
+| `conv` | 8 / 5 | **116** | 559.364 |
+| `recurrence` | 1 | 126 | 558.812 |
+| `recurrence` | 2 | 81 | 558.866 |
+| `recurrence` | 3 | 64 | 552.192 |
+| `attention` | 1 | 248 | 558.128 |
+| `attention` | 2 | 178 | 555.844 |
+| `attention` | 3 | 146 | 552.884 |
+
+Se ve el intercambio que Optuna va a explorar en las dos variantes con
+profundidad libre: **más capas se pagan con menos ancho**. `conv` no tiene esa
+libertad, porque sus 8 y 5 bloques están anclados por el campo receptivo.
+
+**Reparto del modelo completo:**
+
+```
+extracción (2 ramas)                72.384    10,9%
+mecanismo + proyecciones           560.000    84,2%   <- lo que se iguala
+cabeza                              33.025     5,0%
+                                   -------
+TOTAL                              665.409
+```
+
+**El 84,2% del modelo es la parte bajo comparación.** La extracción y la cabeza
+son constantes comunes y marginales. Para contrastar: en HC2025 el mecanismo era
+el 85,4% del modelo, casi idéntico — pero sin control de presupuesto entre
+variantes, que es toda la diferencia.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -1233,6 +1333,8 @@ Actualizado al 10 de septiembre de 2026.
   convoluciones k=5 más maxpool, campo receptivo 28 bins (§5.8).
 - Las dos ramas nunca se mezclan, y la profundidad del mecanismo es fija en
   `conv` (8 global, 5 local) e hiperparámetro de Optuna en las otras dos (§5.9).
+- Cabeza de fusión: pooling promedio+máximo, concat 256, una capa oculta de 128
+  con dropout, salida lineal. 33.025 parámetros, el 5,0% del modelo (§5.10).
 
 **Pendiente inmediato**
 
@@ -1242,8 +1344,6 @@ Actualizado al 10 de septiembre de 2026.
   presupuesto (§5.7). Quedan:
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
     cuánto vale `C_comp`, que según §5.7 conviene chico.
-  - **La cabeza de fusión compartida**: qué pooling reduce cada rama a un vector
-    y con qué profundidad se combinan las dos vistas.
   - **El espacio de búsqueda de Optuna**: qué hiperparámetros y con qué rangos,
     idénticos para las tres variantes. Incluye el número de capas del mecanismo
     en `attention` y `recurrence` (§5.9).
