@@ -39,6 +39,7 @@ class Rama(nn.Module):
         super().__init__()
         self.extraccion = Extraccion(canales_ext, kernel_ext, pool)
         c_comp = self.extraccion.canales_salida
+        self.largo_entrada = largo
         self.largo_mec = self.extraccion.largo_salida(largo)
 
         self.proy_entrada = nn.Conv1d(c_comp, c_mec, kernel_size=1)
@@ -49,11 +50,20 @@ class Rama(nn.Module):
                                      kernel_size=1)
         self.dims_salida = 2 * c_comp          # promedio y máximo concatenados
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:      # (B, L, 1)
+    def caracteristicas(self, x: torch.Tensor) -> torch.Tensor:
+        """Todo menos el pooling: (B, L, 1) → (B, C_comp, L').
+
+        Existe por separado porque es donde se mide el campo receptivo
+        (`receptive.py`). Después del pooling cualquier salida depende
+        trivialmente de toda la vista, y la medición no diría nada del mecanismo.
+        """
         h = self.extraccion(x)                                # (B, L', C_comp)
         h = self.proy_entrada(h.transpose(1, 2)).transpose(1, 2)
         h = self.mecanismo(h)                                 # (B, L', C_mec')
-        h = self.proy_salida(h.transpose(1, 2))               # (B, C_comp, L')
+        return self.proy_salida(h.transpose(1, 2))            # (B, C_comp, L')
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:      # (B, L, 1)
+        h = self.caracteristicas(x)
         # El pooling no destruye la posición: el mecanismo ya la codificó en los
         # canales, porque su campo receptivo abarca la vista entera (§5.10).
         return torch.cat([h.mean(dim=2), h.amax(dim=2)], dim=1)

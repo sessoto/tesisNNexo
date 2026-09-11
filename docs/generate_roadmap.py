@@ -545,7 +545,11 @@ def main():
              "experimental existió. Deben poder mostrarse en la defensa.", italic=True)
 
     paso(doc, "2.4", "budget.py — nivelación de parámetros",
-         depende="2.1", estado="pendiente")
+         estado="HECHO el 10-sep-2026")
+    bullet(doc, "Despeja C_mec por búsqueda binaria sobre instanciaciones reales, "
+                "nunca con fórmula. Techo 700.000 para la parte comparada; conv "
+                "queda en C_mec=130. Cota de dispersión sobre todo el espacio de "
+                "Optuna: 5,27%.")
     bullet(doc, "El presupuesto es una restricción del experimento, no un hiperparámetro.")
     bullet(doc, "Optuna propone la forma (lr, dropout, kernels, número de capas); "
                 "budget.py despeja el ancho de capa que hace caer el conteo dentro "
@@ -554,9 +558,12 @@ def main():
     bullet(doc, "La tolerancia se declara: el ancho de capa es entero y no cae exacto.")
 
     paso(doc, "2.5", "receptive.py — medición del campo receptivo",
-         depende="2.1", estado="pendiente")
-    bullet(doc, "Medición directa por impulso, como se hizo en NewWorlds: un delta en "
-                "un bin, contar cuántas posiciones de salida se ven afectadas.")
+         estado="HECHO el 10-sep-2026 · objetivo 4 verificado")
+    bullet(doc, "Medición directa por gradiente sobre el modelo real, antes del "
+                "pooling: en conv la posición central alcanza 2001 de 2001 bins y "
+                "201 de 201, sin huecos. El mecanismo aislado mide RF 511 y 63, "
+                "iguales a los analíticos. Mide alcance y cobertura; una prueba "
+                "negativa con dilataciones 2·4·8 confirma que detecta gridding.")
     bullet(doc, "Criterio: la variante conv debe cubrir la totalidad de cada vista.")
     nota(doc, "POR QUÉ IMPORTA",
          "En NewWorlds el campo receptivo medido era de 16 de 200 bins, un 8%. Una "
@@ -686,6 +693,12 @@ def main():
              "fold.py corrió el 10 de septiembre de 2026.", italic=True)
 
     h2(doc, "Bloquean la fase 2")
+    check(doc, "Inicialización del sesgo de la puerta de olvido del LSTM. Medido: "
+               "con pesos iniciales el gradiente del BiLSTM decae ×0,65 por paso, y "
+               "entre un eclipse primario y el secundario (250 pasos) vale ~1e-49. "
+               "Fijar el sesgo en 1 (Jozefowicz et al. 2015) lo reduciría sin "
+               "eliminarlo; la alternativa es dejar que el entrenamiento lo "
+               "resuelva, como hizo HC2025.")
 
     h2(doc, "Bloquean la fase 3")
     check(doc, "Número de semillas por variante. La estructura documentada asume 5 "

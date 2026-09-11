@@ -890,6 +890,83 @@ familia.
 final. Con eso una prueba son ~15 min sin podar y ~9-10 de promedio con poda, una
 tanda de 5 es de 45 min a 1 h, y 20 pruebas de una variante son 3-4 h.
 
+### 5.13 Campo receptivo medido — objetivo 4 verificado
+
+Medido el 10 de septiembre de 2026 con `receptive.py`: gradiente sobre el modelo
+real, en las características **antes del pooling**, unión sobre 64 entradas
+aleatorias, modo `eval`.
+
+**Variante `conv` — el objetivo 4 se cumple:**
+
+```
+rama global   posición central alcanza 2001 de 2001 bins   huecos 0   RF analítico 2068
+rama local    posición central alcanza  201 de  201 bins   huecos 0   RF analítico  276
+mecanismo aislado   global: RF medido 511 = analítico 511   local: 63 = 63   huecos 0
+```
+
+El mecanismo aislado se mide sobre una secuencia tres veces más larga que su RF,
+para que el borde no recorte el alcance. Perfil por posición en la rama global:
+los bordes alcanzan ~1036 bins, los cuartos ~1535 y el centro 2001, sin huecos
+en ninguna. Que los bordes alcancen menos es inherente a toda convolución de
+campo finito —su campo cae en parte sobre el relleno—; lo que el objetivo exige
+es que exista una salida que abarque la vista entera, de modo que el mecanismo
+pueda relacionar cualquier par de posiciones.
+
+**La métrica detecta gridding.** Prueba negativa: una pila con dilataciones
+2·4·8, sin la 1, da **14 huecos** —solo alcanza desplazamientos pares—; la pila
+1·2·4·8 da 0 huecos y alcance 31.
+
+**Semillas.** Se había supuesto que `MaxPool1d(2)` dejaría a cada muestra con ~1/4
+de los bins con gradiente. Es falso: **una sola semilla ya alcanza los 2001**,
+porque las dos convoluciones previas a cada pool reparten cada bin sobre ~9
+posiciones y alguna siempre gana el máximo. Las 64 semillas quedan como margen.
+
+**`attention` cubre la vista** en todas las configuraciones medidas: 1 a 3 capas,
+4 y 8 cabezales.
+
+**`recurrence` no cubre en float32, y la causa es numérica.** La rama global
+alcanza 1829 de 2001 bins en float32 y **2001 de 2001 en float64**. Con pesos
+iniciales, el gradiente del BiLSTM decae ×0,65 por paso: a 25 pasos vale 1,7·10⁻⁷
+del máximo, a 200 pasos 1,6·10⁻³⁸, y a ~230 pasos se hace cero exacto en float32.
+El campo receptivo estructural es total; el que falla es la aritmética. Con 2 y 3
+capas alcanza 1835 y 1932. Por eso **el objetivo 4 se exige solo a `conv`**, que
+es de la que habla, y las otras dos se reportan sin exigir.
+
+**Campo receptivo efectivo de las tres**, rama global, pesos iniciales, float64,
+|gradiente| relativo al de la posición central:
+
+| Variante | a 50 bins | a 200 | a 800 | Bins ≥ 1% | Bins ≥ 10⁻³ |
+|---|---:|---:|---:|---:|---:|
+| `conv` | 7,9·10⁻² | 3,7·10⁻² | 1,5·10⁻² | **1409** | 1916 |
+| `attention` | 2,7·10⁻³ | 1,8·10⁻³ | 2,1·10⁻³ | 28 | **1940** |
+| `recurrence` | 1,3·10⁻³ | 8,1·10⁻¹¹ | 1,7·10⁻³⁹ | 64 | **103** |
+
+Tres perfiles distintos: `conv` decae suave —a 800 bins todavía pesa un 1,5% del
+centro—; `attention` es **plana**, cada posición fuera del campo de la extracción
+pesa ~0,17%, que es lo esperable con una softmax uniforme al inicio; y
+`recurrence` decae exponencialmente, con solo 103 bins por encima de 10⁻³.
+
+**Salvedad importante: esto describe el punto de partida, no el comportamiento
+entrenado.** Es el sesgo inductivo de cada mecanismo al inicializarse. El
+entrenamiento puede enfocar la atención y enseñarle al LSTM a conservar memoria
+larga: Hernàndez-Carnerero entrenaron LSTM sobre 1983 pasos y llegaron a AUC
+0,985. No es un resultado sobre el rendimiento final.
+
+**Relación con §5.5.** La distancia entre un eclipse primario y el secundario es
+de ~1000 bins, o 250 pasos del LSTM con `L = 500`. Al inicio, el gradiente de la
+variante `recurrence` entre ambos es del orden de 10⁻⁴⁹. Con la alternativa
+descartada de `L = 62` serían 31 pasos, ≈0,65³¹ ≈ 1,6·10⁻⁶: débil pero no
+despreciable. Queda documentado como consecuencia medida del punto de inserción
+elegido, no como reapertura de esa decisión.
+
+**Pendiente de decidir: la inicialización del sesgo de la puerta de olvido.**
+PyTorch inicializa todos los sesgos del LSTM al azar; una práctica conocida es
+fijar el de la puerta de olvido en 1 (Jozefowicz et al. 2015), para que el
+estado arranque conservando memoria. Reduciría el decaimiento inicial, pero a 250
+pasos no lo eliminaría: incluso con un factor de 0,8 por paso quedaría en ~10⁻²⁴.
+La alternativa es no tocarlo y dejar que el entrenamiento lo resuelva, como hizo
+HC2025.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -1452,6 +1529,10 @@ Actualizado al 10 de septiembre de 2026.
   (lo que justifica la binaria), coincidencia exacta con el barrido lineal,
   techo duro, divisibilidad por cabezales, y error claro si el techo es
   inalcanzable. 0,08 s por variante.
+- **`src/tesisnnexo/receptive.py` — objetivo 4 verificado.** En `conv` la
+  posición central alcanza 2001 de 2001 bins y 201 de 201 sin huecos, y el
+  mecanismo aislado mide RF 511 y 63, iguales a los analíticos. Mide alcance y
+  cobertura; la prueba negativa confirma que detecta gridding. Ver §5.13.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -1493,9 +1574,9 @@ Actualizado al 10 de septiembre de 2026.
 **Pendiente inmediato**
 
 - **`scripts/02_match_budget.py`** — verificar las tres variantes contra el techo
-  y contra el campo receptivo, en un solo reporte. Necesita `receptive.py`.
-- **`receptive.py`** — medir el campo receptivo por impulso, y también la
-  **cobertura**, para detectar huecos tipo *gridding*.
+  y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
+  ya están.
+- **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
 - **`train.py`** y **`scripts/04_search.py`**, en ese orden.
 - **`configs/*.yaml`** — volcar las decisiones de §5.5 a §5.12.
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
