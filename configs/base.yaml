@@ -6,8 +6,8 @@
 #  es propio de cada una. Puestos lado a lado, son la evidencia de que el
 #  control experimental existió (CONTEXTO.md §7).
 #
-#  Los valores de protocolo tomados de NewWorlds se confirmaron el 11 de
-#  septiembre de 2026 (CONTEXTO.md §5.14). Lo marcado PROPUESTO sigue pendiente.
+#  Los valores de protocolo se confirmaron el 11 de septiembre de 2026
+#  (CONTEXTO.md §5.12, §5.14). No queda nada pendiente de decidir en este archivo.
 # ============================================================================
 
 datos:
@@ -57,10 +57,9 @@ entrenamiento:          # §5.14
 busqueda:               # §5.12
   almacenamiento: sqlite:///sweeps/study.db
   metrica: auc_val
-  semilla: 0            # PROPUESTO: la misma en todas las pruebas, para que las
-                        # diferencias reflejen los hiperparámetros y no la
-                        # inicialización. La varianza entre semillas se mide en
-                        # el experimento final.
+  semilla: 0            # la misma en todas las pruebas, para que las diferencias
+                        # reflejen los hiperparámetros y no la inicialización. La
+                        # varianza entre semillas se mide en el experimento final.
   pruner:
     n_startup_trials: 5
     n_warmup_steps: 8

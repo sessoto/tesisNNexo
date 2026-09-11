@@ -901,7 +901,7 @@ detalles que no son obvios:
   repetiría los mismos puntos aleatorios que la anterior. Verificado: dos tandas
   de 3 y 2 pruebas dan 5 combinaciones distintas.
 - **La semilla de entrenamiento es la misma en todas las pruebas**
-  (`busqueda.semilla`, **PROPUESTO 0**, pendiente de confirmar), para que las
+  (`busqueda.semilla` = 0, confirmada el 11 de septiembre de 2026), para que las
   diferencias entre pruebas reflejen los hiperparámetros y no la inicialización.
   La varianza entre semillas se mide en el experimento final.
 
@@ -1670,6 +1670,8 @@ Actualizado al 10 de septiembre de 2026.
   partición 80/10/10, selección por mejor AUC de validación, `ReduceLROnPlateau`
   con paciencia 5 y factor 0,5, clipping 1,0, early stopping con paciencia 10, y
   cinco semillas por variante (§5.14).
+- Semilla de entrenamiento de la búsqueda: 0, la misma en todas las pruebas
+  (§5.12).
 
 **Con esto el paso 2.1 queda cerrado: las ocho decisiones están tomadas.**
 
@@ -1679,8 +1681,6 @@ Actualizado al 10 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **Confirmar la semilla de entrenamiento de la búsqueda** (`busqueda.semilla`,
-  PROPUESTO 0, §5.12).
 - **Primera tanda de la búsqueda sobre `conv`**:
   `python scripts/04_search.py --variante conv --trials 5`.
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y

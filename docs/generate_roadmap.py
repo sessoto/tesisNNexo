@@ -713,14 +713,11 @@ def main():
                "resuelva, como hizo HC2025.")
 
     h2(doc, "Bloquean la fase 3")
-    check(doc, "Confirmar la semilla de entrenamiento de la búsqueda "
-               "(busqueda.semilla, PROPUESTO 0): la misma en todas las pruebas, para "
-               "que las diferencias reflejen los hiperparámetros y no la "
-               "inicialización.")
     txt(doc, "Resuelto el 11 de septiembre de 2026: se confirmaron los valores de "
              "protocolo tomados de NewWorlds —Adam, partición 80/10/10, selección por "
              "mejor AUC de validación, ReduceLROnPlateau con paciencia 5, clipping 1,0 "
-             "y early stopping con paciencia 10— y cinco semillas por variante.",
+             "y early stopping con paciencia 10— y cinco semillas por variante. La "
+             "búsqueda entrena con la semilla 0 en todas las pruebas.",
         italic=True)
     check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres.")
     check(doc, "Si se usa ensemble. Hernàndez-Carnerero promedia 10 modelos por "
