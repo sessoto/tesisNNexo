@@ -887,8 +887,11 @@ Solo mueren las malas configuraciones respecto de las buenas de su propia
 familia.
 
 **Duración:** 20 épocas por prueba durante la búsqueda, 50 en el experimento
-final. Con eso una prueba son ~15 min sin podar y ~9-10 de promedio con poda, una
-tanda de 5 es de 45 min a 1 h, y 20 pruebas de una variante son 3-4 h.
+final. **Medido en `conv` a escala completa: 64 s por época** (§5.14). Una prueba
+de 20 épocas son ~21 min sin podar; una podada muere desde la época 8, a ~9 min.
+Una tanda de 5 queda entre ~45 min, si se poda casi todo, y ~1 h 45 min, si no se
+poda nada. Una estimación anterior de 15 min por prueba era una extrapolación
+desde las mediciones del BiLSTM de NewWorlds y quedó corta.
 
 ### 5.13 Campo receptivo medido — objetivo 4 verificado
 
@@ -966,6 +969,62 @@ estado arranque conservando memoria. Reduciría el decaimiento inicial, pero a 2
 pasos no lo eliminaría: incluso con un factor de 0,8 por paso quedaría en ~10⁻²⁴.
 La alternativa es no tocarlo y dejar que el entrenamiento lo resuelva, como hizo
 HC2025.
+
+### 5.14 El protocolo de entrenamiento — implementado
+
+`src/tesisnnexo/train.py`: **una corrida = una configuración + una semilla**. Es
+el único camino de entrenamiento; las tres variantes, la búsqueda y el
+experimento final pasan por `entrenar()`. La configuración es `base.yaml`
+fusionado con `<variante>.yaml`, y verificado: **las tres difieren únicamente en
+el bloque `mecanismo` y en su espacio de búsqueda propio**.
+
+**Implementado según lo decidido:**
+
+- `C_mec` se despeja con `budget.py` sobre exactamente el modelo que se entrena:
+  la traducción de configuración a modelo vive en un solo lugar,
+  `build.argumentos()`, que usan tanto el presupuesto como la construcción.
+- La semilla se vuelve a fijar justo antes de construir el modelo, porque
+  `budget.py` instancia modelos al despejar y consume el generador global. Sin
+  eso, la inicialización dependería de cuántos candidatos probó la búsqueda.
+- `pos_weight` se calcula sobre el fold de entrenamiento real y va solo en la
+  pérdida de entrenamiento (§6.8). En el fold real vale 1,130.
+- El conjunto de prueba no se toca durante la búsqueda; solo lo evalúa una
+  corrida final.
+- **Reproducibilidad bit a bit verificada**: misma semilla, historias de pérdida
+  y AUC idénticas; otra semilla, distintas.
+
+**Valores PROPUESTO, pendientes de confirmar.** El código no fija ninguno: todos
+se leen de `base.yaml`, donde están marcados. Están tomados de NewWorlds, que es
+la configuración que ya funcionó:
+
+| Valor | Propuesto | De dónde sale |
+|---|---|---|
+| Optimizador | Adam | AstroNet, HC2025 y NewWorlds |
+| Partición | `StratifiedGroupKFold` de 10: fold 0 prueba, fold 1 validación | 80/10/10 de HC2025, con el que se hizo §6.8 |
+| Selección del modelo | la época de mayor AUC en validación | NewWorlds |
+| Scheduler | `ReduceLROnPlateau`, paciencia 5, factor 0,5 | NewWorlds |
+| Clipping de gradiente | norma 1,0 | NewWorlds |
+| Early stopping | paciencia 10 sobre AUC de validación | NewWorlds |
+| Semillas | 5 por variante, 15 corridas finales | estructura del repositorio |
+
+**Verificación a escala completa.** Una prueba de humo sobre 400 muestras dio
+precisión, recall y F1 en cero, con la pérdida de validación subiendo. Para
+descartar un bug se entrenó `conv` dos épocas sobre las 4.653 muestras de
+entrenamiento:
+
+```
+época 1   pérdida 0,315   val 0,212   AUC val 0,9776   precisión 0,944   recall 0,861   F1 0,901
+época 2   pérdida 0,235   val 0,312   AUC val 0,9545
+```
+
+Los ceros eran un artefacto de entrenar con 400 muestras: el pipeline aprende.
+**No es un resultado**: es validación, una semilla, una época y el learning rate
+sin tunear. La caída en la segunda época, con la pérdida de validación subiendo,
+sugiere que 1e-3 es alto, que es justo lo que va a ajustar Optuna.
+
+Detalles medidos: una época de `conv` a escala completa tarda **64 s**; leer las
+5.819 curvas tarda ~42 s con la caché del disco fría y unos segundos con la
+caché caliente, una vez por proceso.
 
 ## 6. Los datos
 
@@ -1437,6 +1496,20 @@ los grupos.
 las tres variantes. Calculándolo desde el fold queda garantizado, porque los
 folds son los mismos.
 
+**La partición está materializada en `data/raw/particion.csv`**, versionado, para
+que no dependa de la versión de scikit-learn ni del orden de lectura. Si el
+conjunto de curvas plegadas cambia, `train.py` falla en vez de regenerarla en
+silencio.
+
+| Partición | Muestras | Positivos | Estrellas | `pos_weight` |
+|---|---:|---:|---:|---:|
+| Entrenamiento | 4.653 (80,0%) | 47,0% | 3.987 | 1,130 |
+| Validación | 583 (10,0%) | 47,0% | 500 | 1,128 |
+| Prueba | 583 (10,0%) | 47,0% | 498 | 1,128 |
+
+Cero estrellas compartidas entre particiones, verificado en el código en cada
+carga.
+
 ## 7. Estructura del repositorio
 
 Ver `docs/estructura_repositorio.docx` para el detalle completo. Resumen:
@@ -1533,6 +1606,10 @@ Actualizado al 10 de septiembre de 2026.
   posición central alcanza 2001 de 2001 bins y 201 de 201 sin huecos, y el
   mecanismo aislado mide RF 511 y 63, iguales a los analíticos. Mide alcance y
   cobertura; la prueba negativa confirma que detecta gridding. Ver §5.13.
+- **`configs/*.yaml` y `src/tesisnnexo/train.py`.** Las tres configuraciones
+  difieren solo en el mecanismo; la partición quedó en `data/raw/particion.csv`;
+  el entrenamiento es reproducible bit a bit, y a escala completa `conv` aprende
+  (AUC de validación 0,978 tras una época, sin tunear). Ver §5.14.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -1577,8 +1654,10 @@ Actualizado al 10 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **`train.py`** y **`scripts/04_search.py`**, en ese orden.
-- **`configs/*.yaml`** — volcar las decisiones de §5.5 a §5.12.
+- **Confirmar los valores PROPUESTO de `base.yaml`** (§5.14) antes de la primera
+  búsqueda: optimizador, partición, selección, scheduler, clipping, early
+  stopping y número de semillas.
+- **`scripts/04_search.py`** — la búsqueda de Optuna, empezando por `conv`.
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
     cuánto vale `C_comp`, que según §5.7 conviene chico.
   - **La tolerancia del presupuesto**: el ancho de capa es entero y no cae exacto

@@ -538,7 +538,9 @@ def main():
          "el YAML.")
 
     paso(doc, "2.3", "configs/{base,conv,attention,recurrence}.yaml",
-         depende="2.1", estado="pendiente")
+         estado="HECHO el 11-sep-2026")
+    bullet(doc, "Verificado que las tres configuraciones fusionadas difieren solo en el "
+                "bloque mecanismo y en su espacio de búsqueda propio.")
     bullet(doc, "base.yaml concentra datos, protocolo y presupuesto.")
     bullet(doc, "Los otros tres difieren únicamente en el bloque de mecanismo.")
     txt(doc, "Los tres archivos puestos lado a lado son la evidencia de que el control "
@@ -587,7 +589,13 @@ def main():
     h1(doc, "FASE 3 — Entrenamiento")
 
     paso(doc, "3.1", "train.py — una corrida = configuración + semilla",
-         depende="Fase 1 y Fase 2", estado="pendiente")
+         estado="HECHO el 11-sep-2026")
+    nota(doc, "VERIFICADO",
+         "Reproducible bit a bit. Partición materializada en data/raw/particion.csv: "
+         "4.653 / 583 / 583, 47,0% de positivos en las tres, cero estrellas "
+         "compartidas. A escala completa conv aprende: AUC de validación 0,978 tras "
+         "una época con el learning rate sin tunear. No es un resultado, es la "
+         "confirmación de que el pipeline funciona. Una época tarda 64 s.", VERDE)
     bullet(doc, "Sembrar random, numpy, torch y los workers del DataLoader.")
     bullet(doc, "Escribir metrics.json y config.yaml en la carpeta de la corrida, "
                 "y una línea en runs/index.csv.")
@@ -701,6 +709,10 @@ def main():
                "resuelva, como hizo HC2025.")
 
     h2(doc, "Bloquean la fase 3")
+    check(doc, "Confirmar los valores PROPUESTO de base.yaml, tomados de NewWorlds: "
+               "optimizador Adam, partición 80/10/10, selección por mejor AUC de "
+               "validación, ReduceLROnPlateau con paciencia 5, clipping de 1,0 y "
+               "early stopping con paciencia 10. El código no fija ninguno.")
     check(doc, "Número de semillas por variante. La estructura documentada asume 5 "
                "(15 corridas en total).")
     check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres.")

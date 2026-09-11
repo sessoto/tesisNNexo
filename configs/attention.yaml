@@ -1,0 +1,15 @@
+# attention — atención multi-cabezal (CONTEXTO.md §5.6)
+#
+# Una sola capa ya conecta todas las posiciones, así que la profundidad es
+# capacidad y no cobertura: queda para Optuna (§5.9). C_mec lo despeja budget.py
+# y debe ser divisible por el número de cabezales (§5.12).
+mecanismo:
+  tipo: attention
+  n_capas: 1            # lo propone Optuna
+  cabezales: 4          # lo propone Optuna
+  dropout: 0.0          # lo propone Optuna
+
+busqueda:
+  espacio:              # específico de esta variante, declarado como tal (§5.12)
+    n_capas:   {tipo: categorico, opciones: [1, 2, 3]}
+    cabezales: {tipo: categorico, opciones: [2, 4, 8]}

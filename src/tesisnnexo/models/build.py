@@ -127,24 +127,40 @@ def desglose(modelo: Clasificador) -> dict[str, int]:
     }
 
 
-def construir(config: dict) -> Clasificador:
-    """Instancia el modelo desde un diccionario de configuración."""
+def argumentos(config: dict) -> tuple[str, dict]:
+    """Traduce la configuración a los argumentos de `Clasificador`, sin `c_mec`.
+
+    Es el único lugar donde se hace esa traducción. `train.py` la usa dos veces
+    —para despejar `C_mec` con `budget.py` y para construir el modelo— y así el
+    presupuesto se resuelve sobre exactamente el modelo que se entrena. Los
+    parámetros que un mecanismo no usa no se pasan.
+    """
     datos = config.get("datos", {})
     ext = config.get("extraccion", {})
     mec = config["mecanismo"]
     cab = config.get("cabeza", {})
-    return Clasificador(
-        tipo=mec["tipo"],
-        c_mec=mec["c_mec"],
+    tipo = mec["tipo"]
+    kw = dict(
         bins_global=datos.get("bins_global", 2001),
         bins_local=datos.get("bins_local", 201),
         canales_ext=tuple(ext.get("canales", (32, 64))),
         kernel_ext=ext.get("kernel", 5),
         pool=ext.get("pool", 2),
-        kernel_mec=mec.get("kernel", 3),
-        n_capas=mec.get("n_capas", 1),
-        cabezales=mec.get("cabezales", 4),
         dropout_mecanismo=mec.get("dropout", 0.0),
         oculta=cab.get("oculta", 128),
         dropout_cabeza=cab.get("dropout", 0.0),
     )
+    if tipo == "conv":
+        kw["kernel_mec"] = mec.get("kernel", 3)
+    else:
+        kw["n_capas"] = mec.get("n_capas", 1)
+    if tipo == "attention":
+        kw["cabezales"] = mec.get("cabezales", 4)
+    return tipo, kw
+
+
+def construir(config: dict, c_mec: int | None = None) -> Clasificador:
+    """Instancia el modelo desde un diccionario de configuración."""
+    tipo, kw = argumentos(config)
+    return Clasificador(tipo, config["mecanismo"]["c_mec"] if c_mec is None else c_mec,
+                        **kw)

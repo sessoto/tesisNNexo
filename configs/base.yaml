@@ -1,0 +1,70 @@
+# ============================================================================
+#  base.yaml — todo lo común a las tres variantes
+#
+#  Los YAML de variante (conv, attention, recurrence) se fusionan sobre este y
+#  difieren únicamente en el bloque `mecanismo` y en el espacio de búsqueda que
+#  es propio de cada una. Puestos lado a lado, son la evidencia de que el
+#  control experimental existió (CONTEXTO.md §7).
+#
+#  Los valores marcados PROPUESTO no fueron decididos todavía. Están tomados de
+#  NewWorlds, que es la configuración que ya funcionó, y quedan a confirmar
+#  antes de correr la búsqueda.
+# ============================================================================
+
+datos:
+  directorio: data/folded
+  bins_global: 2001
+  bins_local: 201
+
+# Partición agrupada por kepid (§6.8), fija para todas las variantes y todas las
+# semillas: "datos y particiones idénticos" (objetivo 5). Se materializa una vez
+# en data/raw/particion.csv, versionado, para que no dependa de la versión de
+# scikit-learn ni del orden de lectura de los archivos.
+particion:
+  archivo: data/raw/particion.csv
+  n_splits: 10          # PROPUESTO: fold 0 -> prueba, fold 1 -> validación,
+                        # resto -> entrenamiento = 80/10/10, las proporciones de
+                        # HC2025 con las que se hizo el análisis de fuga de §6.8
+  random_state: 42
+
+extraccion:             # §5.8
+  canales: [32, 64]
+  kernel: 5
+  pool: 2
+
+presupuesto:            # §5.7
+  techo: 700000         # parte comparada: mecanismo + proyecciones, las dos ramas
+
+cabeza:                 # §5.10
+  oculta: 128
+  dropout: 0.0          # lo propone Optuna
+
+entrenamiento:
+  optimizador: adam           # PROPUESTO: el de AstroNet, HC2025 y NewWorlds
+  lr: 1.0e-3                  # lo propone Optuna
+  weight_decay: 0.0           # lo propone Optuna
+  batch_size: 32              # lo propone Optuna
+  epocas_busqueda: 20         # §5.12
+  epocas_final: 50            # §5.12
+  seleccion: mejor_auc_val    # PROPUESTO: se conserva la época de mayor AUC en validación
+  scheduler:                  # PROPUESTO: el de NewWorlds
+    tipo: plateau
+    paciencia: 5
+    factor: 0.5
+  clip_grad: 1.0              # PROPUESTO: el de NewWorlds
+  paciencia: 10               # PROPUESTO: early stopping de NewWorlds, sobre AUC de validación
+  umbral: 0.5                 # para precisión, recall y F1
+  semillas: [0, 1, 2, 3, 4]   # PROPUESTO: 5 por variante, 15 corridas finales
+
+busqueda:               # §5.12
+  almacenamiento: sqlite:///sweeps/study.db
+  metrica: auc_val
+  pruner:
+    n_startup_trials: 5
+    n_warmup_steps: 8
+  espacio:              # común a las tres, rangos idénticos
+    lr:                {tipo: log,        rango: [1.0e-5, 1.0e-2]}
+    dropout_cabeza:    {tipo: uniforme,   rango: [0.0, 0.25]}
+    dropout_mecanismo: {tipo: uniforme,   rango: [0.0, 0.35]}
+    weight_decay:      {tipo: log,        rango: [1.0e-8, 1.0e-3]}
+    batch_size:        {tipo: categorico, opciones: [16, 32, 64]}
