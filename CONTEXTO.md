@@ -887,11 +887,15 @@ Solo mueren las malas configuraciones respecto de las buenas de su propia
 familia.
 
 **Duración:** 20 épocas por prueba durante la búsqueda, 50 en el experimento
-final. **Medido en `conv` a escala completa: 64 s por época** (§5.14). Una prueba
-de 20 épocas son ~21 min sin podar; una podada muere desde la época 8, a ~9 min.
-Una tanda de 5 queda entre ~45 min, si se poda casi todo, y ~1 h 45 min, si no se
-poda nada. Una estimación anterior de 15 min por prueba era una extrapolación
-desde las mediciones del BiLSTM de NewWorlds y quedó corta.
+final. **Medido en la primera tanda de `conv`: 85–177 s por época, 146 s de
+media** (§5.14). Una prueba de 20 épocas son ~45–50 min sin podar; una podada
+muere desde la época 8, a ~20 min. La primera tanda, de 5 pruebas y sin poda
+posible —el podador necesita 5 pruebas completas como referencia—, tardó
+**3 h 59 min**. Las dos estimaciones anteriores quedaron cortas: 15 min por
+prueba, extrapolado del BiLSTM de NewWorlds, y 64 s por época, medido sobre una
+sola época aislada. No es estrangulamiento térmico (el procesador corrió al 104%
+de su frecuencia base); durante la tanda otra aplicación usó ~1,8 núcleos, lo
+que probablemente explica parte de la diferencia, pero no se midió aislado.
 
 **Implementado en `scripts/04_search.py`** (11 de septiembre de 2026). Dos
 detalles que no son obvios:
@@ -910,6 +914,31 @@ cambió respecto del registrado al crear el estudio —mezclar rangos rompería 
 promesa de §5.4—, y se niega a correr pruebas recortadas (`--epocas`, `--limite`)
 contra `study.db`. Verificado también que la poda corta de punta a punta: con un
 umbral inalcanzable, cada prueba se detiene en la primera época.
+
+**Primera tanda de `conv`** (11 de septiembre de 2026, 3 h 59 min, 5 pruebas
+completas, ninguna fallida). `C_mec` = 130 en todas, 804.015 parámetros:
+
+| # | lr | lote | dropout cabeza | dropout mec. | weight decay | AUC val | época mejor | épocas |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 4,43e-4 | 32 | 0,179 | 0,211 | 5,30e-6 | 0,9915 | 9 | 19 (early stopping) |
+| 1 | 4,73e-3 | 64 | 0,241 | 0,134 | 9,09e-5 | 0,9900 | 20 | 20 |
+| 2 | 1,63e-5 | 64 | 0,022 | 0,007 | 1,46e-4 | 0,9830 | 20 | 20 |
+| **3** | **2,50e-3** | **64** | **0,115** | **0,273** | **3,90e-8** | **0,9922** | **17** | **20** |
+| 4 | 3,68e-4 | 32 | 0,104 | 0,093 | 7,43e-5 | 0,9898 | 9 | 19 (early stopping) |
+
+Lo que se observa, sin sacar conclusiones todavía:
+
+- Las cinco quedan entre 0,983 y 0,992. Las cuatro mejores, entre 0,9898 y
+  0,9922.
+- Las pruebas #1 y #2 tuvieron su mejor época en la última: seguían mejorando
+  cuando las cortó el límite de 20. La #2, con el lr más bajo del rango, es la
+  que más claramente no alcanzó a converger.
+- Las pruebas #0 y #4, con lote 32 y lr cercano a 4e-4, llegaron a su mejor
+  punto en la época 9 y después sobreajustaron: la pérdida de entrenamiento
+  siguió bajando y la de validación subió. El early stopping restauró la época 9.
+- Las diferencias entre las cuatro mejores son del orden del error estándar
+  aproximado del AUC con 583 muestras de validación: ~0,004 por la fórmula de
+  Hanley–McNeil. Es una estimación por fórmula, no una medición.
 
 ### 5.13 Campo receptivo medido — objetivo 4 verificado
 
@@ -1040,8 +1069,9 @@ Los ceros eran un artefacto de entrenar con 400 muestras: el pipeline aprende.
 sin tunear. La caída en la segunda época, con la pérdida de validación subiendo,
 sugiere que 1e-3 es alto, que es justo lo que va a ajustar Optuna.
 
-Detalles medidos: una época de `conv` a escala completa tarda **64 s**; leer las
-5.819 curvas tarda ~42 s con la caché del disco fría y unos segundos con la
+Detalles medidos: una época aislada de `conv` a escala completa tardó **64 s**,
+pero en la primera tanda de búsqueda fueron **85–177 s, 146 s de media** (§5.12);
+leer las 5.819 curvas tarda ~42 s con la caché del disco fría y unos segundos con la
 caché caliente, una vez por proceso.
 
 ## 6. Los datos
@@ -1597,7 +1627,7 @@ Las corridas de `runs/final/`, que son las que respaldan los resultados, viven e
 
 ## 8. Estado actual y pendientes
 
-Actualizado al 10 de septiembre de 2026.
+Actualizado al 11 de septiembre de 2026.
 
 **Hecho**
 
@@ -1631,6 +1661,9 @@ Actualizado al 10 de septiembre de 2026.
 - **`scripts/04_search.py`** — una tanda de Optuna por invocación, reanudable.
   Verificado contra una base de prueba: continúa entre tandas sin repetir
   puntos, protege el estudio real y la poda funciona de punta a punta. Ver §5.12.
+- **Primera tanda de la búsqueda sobre `conv`**: 5 pruebas completas en
+  3 h 59 min, sin fallos. Mejor AUC de validación 0,9922 (prueba #3). Guardada
+  en `sweeps/study.db`. Ver §5.12.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -1681,17 +1714,16 @@ Actualizado al 10 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **Primera tanda de la búsqueda sobre `conv`**:
-  `python scripts/04_search.py --variante conv --trials 5`.
-  - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
-    cuánto vale `C_comp`, que según §5.7 conviene chico.
-  - **La tolerancia del presupuesto**: el ancho de capa es entero y no cae exacto
-    en el objetivo.
+- **Siguientes tandas de `conv`**:
+  `python scripts/04_search.py --variante conv --trials 5`. Con 5 pruebas
+  completas el podador ya tiene referencia, así que desde la segunda tanda puede
+  cortar.
+- **Decidir el número de pruebas de Optuna por variante**, idéntico entre las
+  tres (§5.4).
 
 **Pendiente posterior**
 
-- `budget.py` y `receptive.py`, con sus verificaciones.
-- Búsqueda de hiperparámetros por variante en `sweeps/`.
+- Búsqueda de `attention` y `recurrence` en `sweeps/study.db`.
 - Entrenamiento con múltiples semillas y análisis.
 
 ---
@@ -1906,6 +1938,10 @@ El cruce está cerca de los 1.000 pasos. Por eso ExoNet aplica su atención sobr
 
 Mejora de 7,2×. En producción con lotes de 50: 5,0 s/estrella al inicio, 5,7 s al
 final de 4 horas.
+
+**Búsqueda de Optuna, `conv` (804.015 parámetros), 4.653 muestras de
+entrenamiento:** 146 s por época de media (85–177), ~47 min por prueba de 20
+épocas, 3 h 59 min la primera tanda de 5 pruebas sin poda (§5.12).
 
 ## 17. Problemas técnicos del entorno
 

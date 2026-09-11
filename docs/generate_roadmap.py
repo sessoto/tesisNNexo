@@ -595,7 +595,8 @@ def main():
          "4.653 / 583 / 583, 47,0% de positivos en las tres, cero estrellas "
          "compartidas. A escala completa conv aprende: AUC de validación 0,978 tras "
          "una época con el learning rate sin tunear. No es un resultado, es la "
-         "confirmación de que el pipeline funciona. Una época tarda 64 s.", VERDE)
+         "confirmación de que el pipeline funciona. Una época aislada tardó 64 s; "
+         "en la primera tanda de búsqueda, 146 s de media.", VERDE)
     bullet(doc, "Sembrar random, numpy, torch y los workers del DataLoader.")
     bullet(doc, "Escribir metrics.json y config.yaml en la carpeta de la corrida, "
                 "y una línea en runs/index.csv.")
@@ -624,11 +625,18 @@ def main():
          "eso vale más que la velocidad que no se tiene.", VERDE)
 
     paso(doc, "3.2", "Búsqueda de hiperparámetros por variante",
-         estado="script listo el 11-sep-2026 · tandas pendientes")
+         estado="EN CURSO · tanda 1 de conv hecha el 11-sep-2026")
     bullet(doc, "scripts/04_search.py corre una tanda por invocación y es reanudable: "
                 "python scripts/04_search.py --variante conv --trials 5. Verificado "
                 "que continúa entre tandas sin repetir puntos, que protege el "
                 "estudio real y que la poda funciona.")
+    nota(doc, "TANDA 1 DE CONV — 11-SEP-2026",
+         "5 pruebas completas en 3 h 59 min, sin fallos y sin poda (el podador "
+         "necesita 5 completas como referencia). AUC de validación entre 0,983 y "
+         "0,992; la mejor es la #3, con 0,9922 (lr 2,5e-3, lote 64). Una época "
+         "tarda 146 s de media, así que una prueba de 20 épocas son ~47 min. Las "
+         "pruebas #1 y #2 seguían mejorando en la época 20. Detalle en CONTEXTO.md "
+         "§5.12.", VERDE)
     bullet(doc, "Un único archivo sweeps/study.db de Optuna, con un study por variante.")
     bullet(doc, "Idéntico número de pruebas e idénticos rangos para las tres.")
     bullet(doc, "El presupuesto de parámetros queda fuera del espacio de búsqueda.")
