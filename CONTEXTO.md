@@ -754,6 +754,84 @@ son constantes comunes y marginales. Para contrastar: en HC2025 el mecanismo era
 el 85,4% del modelo, casi idéntico — pero sin control de presupuesto entre
 variantes, que es toda la diferencia.
 
+### 5.12 El espacio de búsqueda de Optuna — DECIDIDO
+
+Decidido el 10 de septiembre de 2026.
+
+**Espacio común, rangos idénticos en las tres variantes:**
+
+| Hiperparámetro | Rango | Referencias que cubre |
+|---|---|---|
+| Learning rate | log-uniforme `[1e-5, 1e-2]` | AstroNet 2e-4 · HC2025 1e-4→1e-5 · NewWorlds 1,53e-3 |
+| Dropout de la cabeza | uniforme `[0,0 – 0,25]` | AstroNet y HC2025 usan 0 · NewWorlds 0,0715 |
+| Dropout del mecanismo | uniforme `[0,0 – 0,35]` | NewWorlds 0,3002, interior al rango |
+| Weight decay | log-uniforme `[1e-8, 1e-3]` | AstroNet 0 · NewWorlds 5,94e-7 |
+| Batch size | categórico `{16, 32, 64}` | AstroNet 256 (base) · HC2025 64 · NewWorlds 16 |
+
+**Los rangos de dropout se corrigieron contra las fuentes.** Una propuesta inicial
+de `[0,0 – 0,5]` no tenía respaldo: **HC2025 no usa dropout en ninguna parte** —
+buscado en las 25 páginas, el único resultado habla del "efecto de regularización
+del espacio de parámetros reducido", sobre su simplificación de la atención— y el
+`configurations.py` de AstroNet declara `pre_logits_dropout_rate: 0.0` y
+`weight_decay: 0.0`. El único de los tres que usa dropout es NewWorlds.
+
+**Específicos por variante, declarados como tales:**
+
+```
+conv         profundidad del mecanismo   FIJA en 8/5   (campo receptivo, §5.9)
+recurrence   n.º de capas                {1, 2, 3}
+attention    n.º de capas                {1, 2, 3}     mismo rango que recurrence
+attention    n.º de cabezales            {2, 4, 8}
+```
+
+§5.4 promete "idénticos rangos", pero no puede ser literal: hay hiperparámetros
+que no existen en las tres. **Los comunes llevan rangos idénticos; los
+específicos de una variante se declaran.**
+
+`C_mec` **no se busca: se despeja** (§5.3, §5.7). Detalle para `budget.py`:
+`C_mec` debe ser divisible por `n_heads` en la variante `attention`, así que hay
+que redondear al múltiplo inferior y contar eso al verificar el presupuesto.
+
+**Métrica:** AUC-ROC sobre validación, con partición agrupada por `kepid` (§6.8).
+
+**Flujo: una arquitectura a la vez, en tandas cortas.**
+
+```bash
+python scripts/04_search.py --variante conv --trials 5
+```
+
+Cada invocación abre el estudio, corre N pruebas y sale. La persistencia es
+nativa de Optuna:
+
+```python
+study = optuna.create_study(study_name="conv",
+                            storage="sqlite:///sweeps/study.db",
+                            load_if_exists=True, direction="maximize")
+```
+
+Cada prueba se guarda apenas termina, y el muestreador TPE lee todo el historial
+al reinvocar, así que no reexplora. Si el proceso se cae se pierde como mucho la
+prueba en vuelo. **No hace falta un CSV**: el `study.db` es la fuente de verdad, y
+para mirarlo en una planilla basta
+`study.trials_dataframe().to_csv(...)` cuando se quiera.
+
+**Pruning: sí, con un podador conservador.**
+
+```python
+pruner = optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=8)
+```
+
+Se había advertido que podar podría sesgar la comparación —una variante que
+converge lento sería podada sistemáticamente— pero **esa objeción desaparece al
+separar los estudios por arquitectura**: el podador compara cada prueba contra
+las demás del mismo estudio, de modo que la mediana es la de esa misma variante.
+Solo mueren las malas configuraciones respecto de las buenas de su propia
+familia.
+
+**Duración:** 20 épocas por prueba durante la búsqueda, 50 en el experimento
+final. Con eso una prueba son ~15 min sin podar y ~9-10 de promedio con poda, una
+tanda de 5 es de 45 min a 1 h, y 20 pruebas de una variante son 3-4 h.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -1335,6 +1413,9 @@ Actualizado al 10 de septiembre de 2026.
   `conv` (8 global, 5 local) e hiperparámetro de Optuna en las otras dos (§5.9).
 - Cabeza de fusión: pooling promedio+máximo, concat 256, una capa oculta de 128
   con dropout, salida lineal. 33.025 parámetros, el 5,0% del modelo (§5.10).
+- Espacio de búsqueda de Optuna, con los rangos de dropout corregidos contra las
+  fuentes; una arquitectura a la vez, en tandas cortas, con podador conservador
+  y persistencia nativa en `sweeps/study.db` (§5.12).
 
 **Pendiente inmediato**
 
@@ -1344,9 +1425,6 @@ Actualizado al 10 de septiembre de 2026.
   presupuesto (§5.7). Quedan:
   - **La etapa de extracción compartida**: qué hay dentro de sus dos bloques y
     cuánto vale `C_comp`, que según §5.7 conviene chico.
-  - **El espacio de búsqueda de Optuna**: qué hiperparámetros y con qué rangos,
-    idénticos para las tres variantes. Incluye el número de capas del mecanismo
-    en `attention` y `recurrence` (§5.9).
   - **La tolerancia del presupuesto**: el ancho de capa es entero y no cae exacto
     en el objetivo.
 

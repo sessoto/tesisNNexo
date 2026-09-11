@@ -429,7 +429,7 @@ def main():
         "después sean atribuibles al mecanismo y a nada más.")
 
     paso(doc, "2.1", "Definir la estructura de las tres redes",
-         bloquea="2.2, 2.3, 2.4, 2.5", estado="6 decisiones tomadas, 2 abiertas")
+         bloquea="2.2, 2.3, 2.4, 2.5", estado="7 de 8 tomadas · falta la tolerancia")
     txt(doc, "Trabajo de diseño, no de programación. Es lo que hoy detiene tres módulos, "
              "cuatro configuraciones y el nivelador de presupuesto. Ver la sección 8 "
              "para el detalle de lo que falta decidir.")
@@ -493,6 +493,19 @@ def main():
          "trabajo al mecanismo. Descartadas: la de AstroNet (93% del modelo) y la "
          "réplica de HC2025 (11,7%, y su ancho está tuneado para su "
          "arquitectura).", VERDE)
+    nota(doc, "TOMADA — EL ESPACIO DE BÚSQUEDA DE OPTUNA",
+         "Rangos comunes idénticos: lr log-uniforme [1e-5, 1e-2], dropout de "
+         "cabeza [0 – 0,25], dropout del mecanismo [0 – 0,35], weight decay "
+         "log-uniforme [1e-8, 1e-3], batch en {16, 32, 64}. Los de dropout se "
+         "corrigieron contra las fuentes: HC2025 no usa dropout en ninguna parte "
+         "y el configurations.py de AstroNet declara 0,0. Específicos por "
+         "variante: número de capas en {1,2,3} para attention y recurrence, "
+         "cabezales en {2,4,8} para attention; en conv la profundidad está fija. "
+         "Una arquitectura a la vez, en tandas de 5 pruebas, 20 épocas por "
+         "prueba, con MedianPruner(n_startup_trials=5, n_warmup_steps=8). "
+         "Separar los estudios por variante elimina el sesgo de pruning, porque "
+         "el podador compara contra la mediana de la propia familia. La "
+         "persistencia es nativa de Optuna en sweeps/study.db.", VERDE)
     nota(doc, "RESTRICCIÓN MEDIDA QUE LIMITA ESTA DECISIÓN",
          "La atención es O(L²) en tiempo y en memoria; el BiLSTM es O(L). Medido en este "
          "equipo (CONTEXTO.md, sección 16): el cruce de costo entre ambos está cerca de "
@@ -664,9 +677,6 @@ def main():
     h2(doc, "Bloquean la fase 2")
     check(doc, "Tolerancia del presupuesto: el ancho de capa es entero y no cae "
                "exacto en el objetivo de 500-600 k.")
-    check(doc, "Espacio de búsqueda de Optuna: qué hiperparámetros y con qué rangos, "
-               "idénticos para las tres variantes. Incluye el número de capas del "
-               "mecanismo en attention y recurrence.")
 
     h2(doc, "Bloquean la fase 3")
     check(doc, "Número de semillas por variante. La estructura documentada asume 5 "
