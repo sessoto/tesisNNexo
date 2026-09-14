@@ -6,8 +6,9 @@
 #  es propio de cada una. Puestos lado a lado, son la evidencia de que el
 #  control experimental existió (CONTEXTO.md §7).
 #
-#  Los valores de protocolo se confirmaron el 11 de septiembre de 2026
-#  (CONTEXTO.md §5.12, §5.14). No queda nada pendiente de decidir en este archivo.
+#  Protocolo confirmado el 11 de septiembre de 2026 (CONTEXTO.md §5.12, §5.14) y
+#  revisado el 14 de septiembre de 2026: F1 como métrica, validación cruzada de
+#  10 rondas con partición 70/20/10, optimizador en la búsqueda (§5.15).
 # ============================================================================
 
 datos:
@@ -15,15 +16,21 @@ datos:
   bins_global: 2001
   bins_local: 201
 
-# Partición agrupada por kepid (§6.8), fija para todas las variantes y todas las
-# semillas: "datos y particiones idénticos" (objetivo 5). Se materializa una vez
-# en data/raw/particion.csv, versionado, para que no dependa de la versión de
-# scikit-learn ni del orden de lectura de los archivos.
+# Diez folds de ~10%, agrupados por kepid (§6.8) y fijos para todo: variantes,
+# semillas y rondas. Se materializan una vez en data/raw/particion.csv, versionado,
+# para que no dependan de la versión de scikit-learn ni del orden de lectura.
+#
+# Validación cruzada (§5.15): en la ronda r (1..10) la prueba es el fold r-1, la
+# validación los `folds_validacion` siguientes y el entrenamiento el resto, contando
+# en círculo. Con 1 + 2 folds queda 70/20/10 y cada muestra es prueba una sola vez.
 particion:
   archivo: data/raw/particion.csv
-  n_splits: 10          # fold 0 -> prueba, fold 1 -> validación, resto ->
-                        # entrenamiento = 80/10/10, las proporciones de HC2025
+  n_splits: 10
   random_state: 42
+  folds_prueba: 1
+  folds_validacion: 2
+  rondas: 10
+  ronda_busqueda: 1     # la búsqueda de Optuna usa el reparto de la ronda 1
 
 extraccion:             # §5.8
   canales: [32, 64]
@@ -37,35 +44,49 @@ cabeza:                 # §5.10
   oculta: 128
   dropout: 0.0          # lo propone Optuna
 
-entrenamiento:          # §5.14
-  optimizador: adam           # el de AstroNet, HC2025 y NewWorlds
+entrenamiento:          # §5.14, §5.15
+  optimizador: adam           # lo propone Optuna: adam, adamw o sgd
   lr: 1.0e-3                  # lo propone Optuna
   weight_decay: 0.0           # lo propone Optuna
+  sgd:                        # fijos cuando Optuna elige sgd (§5.15)
+    momentum: 0.9
+    nesterov: true
   batch_size: 32              # lo propone Optuna
-  epocas_busqueda: 20         # §5.12
-  epocas_final: 50            # §5.12
-  seleccion: mejor_auc_val    # se conserva la época de mayor AUC en validación
+  epocas_busqueda: 30         # §5.15
+  epocas_final: 50
+  metrica: f1                 # sobre validación, con el umbral de abajo. Gobierna la
+                              # época conservada, el early stopping, el scheduler y
+                              # el objetivo de Optuna (§5.15)
+  seleccion: mejor_val        # se conserva la época de mejor métrica en validación
   scheduler:                  # el de NewWorlds
     tipo: plateau
     paciencia: 5
     factor: 0.5
   clip_grad: 1.0              # el de NewWorlds
-  paciencia: 10               # early stopping sobre AUC de validación
+  paciencia: 10               # early stopping sobre la métrica de validación
   umbral: 0.5                 # para precisión, recall y F1
-  semillas: [0, 1, 2, 3, 4]   # 5 por variante, 15 corridas finales
+  semillas: [0, 1, 2, 3, 4]   # 5 por ronda: 10 rondas x 5 semillas x 3 variantes = 150
 
-busqueda:               # §5.12
+busqueda:               # §5.12, §5.15
   almacenamiento: sqlite:///sweeps/study.db
-  metrica: auc_val
-  semilla: 0            # la misma en todas las pruebas, para que las diferencias
+  estudio: "{variante}_f1"    # el estudio "{variante}" optimizó AUC y queda como registro
+  semilla: 0            # la misma en todos los ensayos, para que las diferencias
                         # reflejen los hiperparámetros y no la inicialización. La
                         # varianza entre semillas se mide en el experimento final.
+  ensayos: 60           # por variante, idéntico en las tres
+  aleatorios: 30        # ensayos al azar antes de que TPE se guíe por el historial
+  multivariado: true    # TPE aprende las combinaciones (el lr útil depende del optimizador)
   pruner:
     n_startup_trials: 5
     n_warmup_steps: 8
   espacio:              # común a las tres, rangos idénticos
-    lr:                {tipo: log,        rango: [1.0e-5, 1.0e-2]}
-    dropout_cabeza:    {tipo: uniforme,   rango: [0.0, 0.25]}
-    dropout_mecanismo: {tipo: uniforme,   rango: [0.0, 0.35]}
-    weight_decay:      {tipo: log,        rango: [1.0e-8, 1.0e-3]}
-    batch_size:        {tipo: categorico, opciones: [16, 32, 64]}
+    lr:                 {tipo: log,        rango: [1.0e-4, 1.0e-1]}
+    optimizador:        {tipo: categorico, opciones: [adam, adamw, sgd]}
+    # El weight decay depende del optimizador: en adam y sgd actúa como L2 sobre el
+    # gradiente; en adamw se aplica desacoplado y necesita valores mayores para
+    # tener efecto (PyTorch trae 0,01 por defecto). Rango propio, declarado (§5.15).
+    weight_decay:       {tipo: log,        rango: [1.0e-8, 1.0e-3], si: {optimizador: [adam, sgd]}}
+    weight_decay_adamw: {tipo: log,        rango: [1.0e-5, 1.0e-1], si: {optimizador: [adamw]}}
+    dropout_cabeza:     {tipo: uniforme,   rango: [0.0, 0.25]}
+    dropout_mecanismo:  {tipo: uniforme,   rango: [0.0, 0.35]}
+    batch_size:         {tipo: categorico, opciones: [16, 32, 64]}

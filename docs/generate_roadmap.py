@@ -596,7 +596,7 @@ def main():
          "compartidas. A escala completa conv aprende: AUC de validación 0,978 tras "
          "una época con el learning rate sin tunear. No es un resultado, es la "
          "confirmación de que el pipeline funciona. Una época aislada tardó 64 s; "
-         "en la primera tanda de búsqueda, 146 s de media.", VERDE)
+         "el tiempo real por época queda pendiente de medir en limpio.", VERDE)
     bullet(doc, "Sembrar random, numpy, torch y los workers del DataLoader.")
     bullet(doc, "Escribir metrics.json y config.yaml en la carpeta de la corrida, "
                 "y una línea en runs/index.csv.")
@@ -627,16 +627,21 @@ def main():
     paso(doc, "3.2", "Búsqueda de hiperparámetros por variante",
          estado="EN CURSO · tanda 1 de conv hecha el 11-sep-2026")
     bullet(doc, "scripts/04_search.py corre una tanda por invocación y es reanudable: "
-                "python scripts/04_search.py --variante conv --trials 5. Verificado "
+                "python scripts/04_search.py --variante conv --ensayos 5. Verificado "
                 "que continúa entre tandas sin repetir puntos, que protege el "
                 "estudio real y que la poda funciona.")
+    nota(doc, "PROTOCOLO NUEVO IMPLEMENTADO — 14-SEP-2026",
+         "F1 en las cuatro funciones, 10 rondas de 70/20/10 con los folds guardados en "
+         "data/raw/particion.csv, optimizador en la búsqueda (Adam, AdamW, SGD) con "
+         "weight decay condicional, TPE multivariado con 30 ensayos al azar, 30 "
+         "épocas por ensayo y estudios nuevos {variante}_f1. Verificado sin tocar el "
+         "estudio real. Detalle en CONTEXTO.md §5.15.", VERDE)
     nota(doc, "TANDA 1 DE CONV — 11-SEP-2026",
-         "5 pruebas completas en 3 h 59 min, sin fallos y sin poda (el podador "
-         "necesita 5 completas como referencia). AUC de validación entre 0,983 y "
-         "0,992; la mejor es la #3, con 0,9922 (lr 2,5e-3, lote 64). Una época "
-         "tarda 146 s de media, así que una prueba de 20 épocas son ~47 min. Las "
-         "pruebas #1 y #2 seguían mejorando en la época 20. Detalle en CONTEXTO.md "
-         "§5.12.", VERDE)
+         "5 pruebas completas, sin fallos y sin poda (el podador necesita 5 "
+         "completas como referencia). AUC de validación entre 0,983 y 0,992; la "
+         "mejor es la #3, con 0,9922 (lr 2,5e-3, lote 64). Las pruebas #1 y #2 "
+         "seguían mejorando en la época 20. Los tiempos de esta tanda no valen como "
+         "medición: el equipo se usó en paralelo. Detalle en CONTEXTO.md §5.12.", VERDE)
     bullet(doc, "Un único archivo sweeps/study.db de Optuna, con un study por variante.")
     bullet(doc, "Idéntico número de pruebas e idénticos rangos para las tres.")
     bullet(doc, "El presupuesto de parámetros queda fuera del espacio de búsqueda.")
@@ -646,7 +651,16 @@ def main():
 
     paso(doc, "3.3", "Corridas finales con múltiples semillas",
          depende="3.2", estado="pendiente")
-    bullet(doc, "runs/<variante>/<fecha>_<etiqueta>/seed<n>/. Nada se sobrescribe.")
+    nota(doc, "DECIDIDO EL 14-SEP-2026: VALIDACIÓN CRUZADA Y F1",
+         "El experimento final usa validación cruzada con partición 70/20/10: en "
+         "cada ronda, 70% es entrenamiento, 20% validación y 10% prueba, de modo que "
+         "cada muestra es prueba una vez y las tres variantes rinden el mismo examen "
+         "en cada ronda. 5 semillas por ronda. F1 gobierna el objetivo de Optuna, la "
+         "época conservada, el early stopping y el scheduler; la búsqueda empieza un "
+         "estudio nuevo, con 60 ensayos por variante sobre el reparto de la ronda 1, "
+         "y el cruce con la validación cruzada se declara. 10 rondas, 150 corridas "
+         "finales. Detalle en CONTEXTO.md §5.15.", VERDE)
+    bullet(doc, "runs/<variante>/<fecha>_<etiqueta>/rondaNN/seed<n>/. Nada se sobrescribe.")
     bullet(doc, "sweeps/ es exploración; runs/ es solo el experimento final. No mezclar.")
     bullet(doc, "scripts/03_run_all.py orquesta la tanda completa.")
     nota(doc, "LAS SEMILLAS NO SE TOCAN",
@@ -698,6 +712,11 @@ def main():
     bullet(doc, "Documentar los resultados sean positivos o negativos, y derivar "
                 "recomendaciones de diseño (objetivo 8).")
     bullet(doc, "Mantener la bitácora de ideas descartadas, con su justificación.")
+    nota(doc, "POSIBLE AGREGADO FUTURO",
+         "Si se completan todos los pasos: un segundo conjunto de datos con todos "
+         "los falsos positivos como negativos, incluidos los de centroide y "
+         "efeméride, sin borrar el actual. Positivos, solo confirmados. Postergado "
+         "el 14-sep-2026. Detalle en CONTEXTO.md §6.10.")
 
     # ============================================================ 10
     doc.add_page_break()
@@ -727,7 +746,24 @@ def main():
              "y early stopping con paciencia 10— y cinco semillas por variante. La "
              "búsqueda entrena con la semilla 0 en todas las pruebas.",
         italic=True)
-    check(doc, "Número de pruebas de Optuna por variante, idéntico entre las tres.")
+    txt(doc, "Resuelto el 14 de septiembre de 2026: 60 ensayos de Optuna por "
+             "variante, idéntico en las tres.", italic=True)
+    txt(doc, "Resuelto el 14 de septiembre de 2026: F1 como métrica principal en las "
+             "cuatro funciones, estudio de Optuna nuevo, validación cruzada con "
+             "partición 70/20/10 y 5 semillas por ronda, y el cruce entre la búsqueda "
+             "y la validación cruzada se declara.", italic=True)
+    txt(doc, "Resuelto el 14 de septiembre de 2026: 10 rondas, con prueba de un fold "
+             "y validación de los dos siguientes; la búsqueda usa el reparto de la "
+             "ronda 1. A los intentos de Optuna se les llama ensayos.", italic=True)
+    txt(doc, "Espacio de búsqueda revisado el 14 de septiembre de 2026: learning rate "
+             "entre 1e-4 y 1e-1; el optimizador pasa a ser hiperparámetro (Adam, "
+             "AdamW o SGD con momentum 0,9 y Nesterov); AdamW con weight decay propio "
+             "entre 1e-5 y 1e-1; muestreador multivariado; 30 épocas por ensayo y 50 "
+             "en el experimento final.", italic=True)
+    txt(doc, "Resuelto el 14 de septiembre de 2026: 30 ensayos al azar antes de que el "
+             "muestreador se guíe por el historial.", italic=True)
+    txt(doc, "Resuelto el 14 de septiembre de 2026: 60 ensayos por variante, 30 al azar "
+             "y 30 guiados.", italic=True)
     check(doc, "Si se usa ensemble. Hernàndez-Carnerero promedia 10 modelos por "
                "configuración; hacerlo multiplicaría el costo por diez.")
     txt(doc, "Resuelto el 10 de septiembre de 2026: el esquema de partición es "

@@ -252,8 +252,9 @@ def main():
                             "cantidad de parámetros entrenables. Deja registro del ajuste."],
               ["receptive.py", "Mide el campo receptivo efectivo por impulso, para verificar que "
                                "la variante convolucional cubra la totalidad de cada vista."],
-              ["train.py", "Ejecuta una corrida: recibe una configuración y una semilla, y "
-                           "escribe sus resultados bajo runs/<variante>/seed<n>/."],
+              ["train.py", "Ejecuta una corrida: recibe una configuración, una semilla y una "
+                           "ronda de la validación cruzada, y escribe sus resultados bajo "
+                           "runs/<variante>/<fecha>_<etiqueta>/rondaNN/seed<n>/."],
           ],
           [1.6, 4.9])
 
@@ -282,8 +283,9 @@ def main():
           [
               ["Proposito", "Encontrar buenos hiperparametros",
                "Comparar las tres variantes"],
-              ["Volumen", "Cientos de pruebas", "Quince corridas"],
-              ["Semillas", "Una por configuracion", "Cinco, obligatorio"],
+              ["Volumen", "Decenas de ensayos por variante",
+               "150 corridas: 10 rondas x 5 semillas x 3 variantes"],
+              ["Semillas", "Una por configuracion", "Cinco por ronda, obligatorio"],
               ["Almacenamiento", "Un unico archivo SQLite de Optuna",
                "Una carpeta por corrida"],
               ["Destino", "Se descarta casi todo", "Va a la tesis"],
@@ -309,13 +311,13 @@ def main():
     h2(doc, "4.2 Optimo por variante, mismo presupuesto de busqueda")
     txt(doc,
         "Cada arquitectura recibe su propia busqueda de hiperparametros, con identico numero "
-        "de pruebas y identicos rangos. De este modo cada variante compite en su mejor forma, "
+        "de ensayos y identicos rangos. De este modo cada variante compite en su mejor forma, "
         "y la equivalencia del esfuerzo de ajuste queda declarada y es verificable.")
 
     h2(doc, "4.3 El registro acumulado")
     txt(doc,
-        "runs/index.csv guarda una fila por corrida, con fecha, variante, etiqueta, semilla, "
-        "conteo de parametros, metricas y una nota libre. Es el unico archivo que hay que abrir "
+        "runs/index.csv guarda una fila por corrida, con fecha, variante, etiqueta, ronda, "
+        "semilla, conteo de parametros, metricas (F1 primero) y una nota libre. Es el unico archivo que hay que abrir "
         "para ver la evolucion completa del proyecto, y al estar versionado cada cambio queda "
         "fechado en el historial de Git.")
     txt(doc,

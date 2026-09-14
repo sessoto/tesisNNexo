@@ -127,6 +127,46 @@ El código de TPS es abierto (`nasa/kepler-pipeline`) pero el propio repositorio
 advierte que no se espera que pueda compilarse ni ejecutarse fuera de NASA, por
 dependencias de MATLAB y restricciones de licencia.
 
+### 3.4 Los conjuntos de datos de AstroNet y HC2025
+
+Verificado el 14 de septiembre de 2026 en los textos de ambos papers.
+
+| | AstroNet (Shallue & Vanderburg 2018) | HC2025, Kepler | Esta tesis |
+|---|---|---|---|
+| Unidad | TCE | TCE | KOI |
+| Etiquetas | Autovetter Planet Candidate Catalog DR24, columna `av_training_set`, producidas por inspección manual y otros diagnósticos | Las mismas | Tabla `cumulative` del NEA, disposición + banderas de falso positivo |
+| Positivos | PC: 3.600 | PC: 3.600 | CONFIRMED: 2.733 |
+| Negativos | AFP 9.596 + NTP 2.541 = 12.137 | Los mismos | FP con `nt` o `ss`: 3.086 |
+| Descartados | UNK: 4.630 | UNK | CANDIDATE y FP solo por centroide o efeméride |
+| Razón neg:pos | 3,37 | 3,37 | 1,13 |
+| Curvas | PDCMAP desde MAST, aplanadas con B-spline propio | PDCSAP DR25, B-spline propio | `LC_DETREND` de los DVT |
+| Partición | Aleatoria 80/10/10 | Aleatoria 80/10/10 | Agrupada por estrella 80/10/10 |
+| Prueba | 1.523 TCEs | 1.209 neg + 366 pos | 583 |
+
+**Un dato clave de AstroNet:** solo 661 de sus 1.523 TCEs de prueba están en la
+tabla de KOIs DR25, porque el Robovetter solo promueve a KOI el subconjunto más
+plausible de TCEs. Más de la mitad de su conjunto son señales que nunca llegaron a
+ser KOI: artefactos, variabilidad y binarias evidentes. Nuestros negativos, en
+cambio, son todos KOIs, es decir señales que ya parecieron planetas lo bastante
+para ser promovidas.
+
+Los autores de AstroNet reconocen errores de etiqueta: encontraron ejemplos mal
+etiquetados al revisar a mano, como KOI 2950.01 y 5308.01, binarias eclipsantes
+etiquetadas PC en el catálogo de Autovetter. Asumen que su efecto es menor.
+
+**AUC en prueba de AstroNet** (Tabla 2 del paper), por arquitectura y vista:
+
+| | Global | Local | Global + local |
+|---|---:|---:|---:|
+| Lineal | 0,922 | 0,933 | 0,963 |
+| Totalmente conectada | 0,961 | 0,965 | 0,977 |
+| Convolucional | 0,985 | 0,973 | 0,988 |
+
+El conjunto de TESS de HC2025 es el de AstronetVetting (Yu et al. 2019): TCEs de
+los sectores 1 a 5 etiquetados a mano por una sola persona (PC 493, EB 2.240, IS
+816, V 976, O 3, J 11.642), 14.480 tras limpieza, con muy pocos positivos: 349 en
+entrenamiento y 48 en prueba.
+
 ## 4. El antecedente crítico: Hernàndez-Carnerero et al. (2025)
 
 > Àlvar Hernàndez-Carnerero, Miquel Sànchez-Marrè y Juan Carlos Morales (2025).
@@ -148,6 +188,15 @@ sistemática de los tres mecanismos.
 
 - Kepler (vistas global y local concatenadas, 2202 pasos) y TESS (global, local y
   secundaria más un escalar, 324 pasos).
+- **Datos de Kepler, verificados en la sección 3.1 del paper.** No usan KOIs: usan
+  **TCEs** del *Autovetter Planet Candidate Catalog* Q1–Q17 DR24, con la columna
+  `av_training_set` como verdad (etiquetas asignadas mayormente por humanos): PC
+  3.600, AFP 9.596, NTP 2.541, UNK 4.630. Positivo = PC; negativo = AFP + NTP;
+  UNK se descarta. Las curvas son `PDCSAP_FLUX` por trimestre desde MAST (DR25),
+  con su propio detrending: aplanado por trimestre, borrado de los puntos en
+  tránsito de todos los TCE de la estrella y ajuste de B-spline con el
+  espaciado de nodos elegido por BIC y recorte iterativo a 3σ. Es el pipeline de
+  AstroNet.
 - Partición 80/10/10. Kepler entrenamiento: 9.683 negativos, 2.906 positivos.
   Prueba: 1.209 negativos, 366 positivos.
 - **Ensemble de 10 modelos** por configuración, promediando la salida.
@@ -826,6 +875,10 @@ Decidido el 10 de septiembre de 2026.
 | Weight decay | log-uniforme `[1e-8, 1e-3]` | AstroNet 0 · NewWorlds 5,94e-7 |
 | Batch size | categórico `{16, 32, 64}` | AstroNet 256 (base) · HC2025 64 · NewWorlds 16 |
 
+**Revisado el 14 de septiembre de 2026 para el estudio nuevo (§5.15, punto 9):**
+el learning rate pasa a [1e-4, 1e-1], se agrega el optimizador como
+hiperparámetro y los ensayos pasan a 30 épocas.
+
 **Los rangos de dropout se corrigieron contra las fuentes.** Una propuesta inicial
 de `[0,0 – 0,5]` no tenía respaldo: **HC2025 no usa dropout en ninguna parte** —
 buscado en las 25 páginas, el único resultado habla del "efecto de regularización
@@ -855,7 +908,7 @@ que redondear al múltiplo inferior y contar eso al verificar el presupuesto.
 **Flujo: una arquitectura a la vez, en tandas cortas.**
 
 ```bash
-python scripts/04_search.py --variante conv --trials 5
+python scripts/04_search.py --variante conv --ensayos 5
 ```
 
 Cada invocación abre el estudio, corre N pruebas y sale. La persistencia es
@@ -887,15 +940,12 @@ Solo mueren las malas configuraciones respecto de las buenas de su propia
 familia.
 
 **Duración:** 20 épocas por prueba durante la búsqueda, 50 en el experimento
-final. **Medido en la primera tanda de `conv`: 85–177 s por época, 146 s de
-media** (§5.14). Una prueba de 20 épocas son ~45–50 min sin podar; una podada
-muere desde la época 8, a ~20 min. La primera tanda, de 5 pruebas y sin poda
-posible —el podador necesita 5 pruebas completas como referencia—, tardó
-**3 h 59 min**. Las dos estimaciones anteriores quedaron cortas: 15 min por
-prueba, extrapolado del BiLSTM de NewWorlds, y 64 s por época, medido sobre una
-sola época aislada. No es estrangulamiento térmico (el procesador corrió al 104%
-de su frecuencia base); durante la tanda otra aplicación usó ~1,8 núcleos, lo
-que probablemente explica parte de la diferencia, pero no se midió aislado.
+final. **El tiempo por época está pendiente de medir en limpio.** La primera
+tanda de `conv` registró 85–177 s por época y 3 h 59 min en total, pero **esa
+cifra no es válida como medición**: el computador se estaba usando para otras
+tareas mientras entrenaba. La única medición sin carga es de una sola época
+aislada, 64 s, insuficiente para proyectar. Se medirá en una corrida sin otro uso
+del equipo.
 
 **Implementado en `scripts/04_search.py`** (11 de septiembre de 2026). Dos
 detalles que no son obvios:
@@ -909,14 +959,20 @@ detalles que no son obvios:
   diferencias entre pruebas reflejen los hiperparámetros y no la inicialización.
   La varianza entre semillas se mide en el experimento final.
 
+**Los primeros 10 ensayos de cada estudio son aleatorios.** `TPESampler` usa por
+defecto `n_startup_trials = 10` (verificado en Optuna 4.8.0): recién desde el
+ensayo 11 propone puntos a partir del historial. No se fijó explícitamente en
+`base.yaml`; es el valor por defecto de Optuna. Con tandas de 5, las dos primeras
+tandas de cada estudio son exploración al azar.
+
 Dos protecciones del estudio real: falla si el espacio de búsqueda del YAML
 cambió respecto del registrado al crear el estudio —mezclar rangos rompería la
 promesa de §5.4—, y se niega a correr pruebas recortadas (`--epocas`, `--limite`)
 contra `study.db`. Verificado también que la poda corta de punta a punta: con un
 umbral inalcanzable, cada prueba se detiene en la primera época.
 
-**Primera tanda de `conv`** (11 de septiembre de 2026, 3 h 59 min, 5 pruebas
-completas, ninguna fallida). `C_mec` = 130 en todas, 804.015 parámetros:
+**Primera tanda de `conv`** (11 de septiembre de 2026, 5 pruebas completas,
+ninguna fallida). `C_mec` = 130 en todas, 804.015 parámetros:
 
 | # | lr | lote | dropout cabeza | dropout mec. | weight decay | AUC val | época mejor | épocas |
 |---|---|---|---|---|---|---|---|---|
@@ -936,6 +992,13 @@ Lo que se observa, sin sacar conclusiones todavía:
 - Las pruebas #0 y #4, con lote 32 y lr cercano a 4e-4, llegaron a su mejor
   punto en la época 9 y después sobreajustaron: la pérdida de entrenamiento
   siguió bajando y la de validación subió. El early stopping restauró la época 9.
+- La #3 no muestra sobreajuste en la época que se conserva (17): pérdida de
+  entrenamiento 0,107 contra 0,125 de validación. Su pérdida de validación
+  oscila fuerte durante toda la corrida (0,11–0,24 desde la época 6), lo que
+  apunta al lr alto, que el scheduler nunca redujo porque el AUC siguió marcando
+  máximos. En las épocas 19–20 la validación sube a 0,196 y 0,237 con el
+  entrenamiento en 0,092: puede ser el inicio de un sobreajuste o una oscilación
+  más, como las de las épocas 9 y 13. Con el corte en 20 no se puede distinguir.
 - Las diferencias entre las cuatro mejores son del orden del error estándar
   aproximado del AUC con 583 muestras de validación: ~0,004 por la fórmula de
   Hanley–McNeil. Es una estimación por fórmula, no una medición.
@@ -1054,6 +1117,12 @@ configuración que ya funcionó:
 | Early stopping | paciencia 10 sobre AUC de validación | NewWorlds |
 | Semillas | 5 por variante, 15 corridas finales | estructura del repositorio |
 
+**Revisado el 14 de septiembre de 2026 (§5.15).** El optimizador pasa a elegirlo
+Optuna entre Adam, AdamW y SGD; la partición pasa a 10 rondas de 70/20/10; la
+época conservada, el early stopping y el scheduler se rigen por F1 de
+validación; las semillas son 5 por ronda, 150 corridas finales. Scheduler,
+clipping y paciencias no cambian.
+
 **Verificación a escala completa.** Una prueba de humo sobre 400 muestras dio
 precisión, recall y F1 en cero, con la pérdida de validación subiendo. Para
 descartar un bug se entrenó `conv` dos épocas sobre las 4.653 muestras de
@@ -1069,10 +1138,122 @@ Los ceros eran un artefacto de entrenar con 400 muestras: el pipeline aprende.
 sin tunear. La caída en la segunda época, con la pérdida de validación subiendo,
 sugiere que 1e-3 es alto, que es justo lo que va a ajustar Optuna.
 
-Detalles medidos: una época aislada de `conv` a escala completa tardó **64 s**,
-pero en la primera tanda de búsqueda fueron **85–177 s, 146 s de media** (§5.12);
-leer las 5.819 curvas tarda ~42 s con la caché del disco fría y unos segundos con la
+Detalles medidos: una época aislada de `conv` a escala completa tardó **64 s**.
+Los tiempos de la primera tanda de búsqueda no valen como medición porque el
+equipo se estaba usando en paralelo (§5.12); queda pendiente medirlo en limpio.
+Leer las 5.819 curvas tarda ~42 s con la caché del disco fría y unos segundos con la
 caché caliente, una vez por proceso.
+
+### 5.15 Métrica principal y validación cruzada — DECIDIDO E IMPLEMENTADO
+
+Decidido por el usuario el 14 de septiembre de 2026.
+
+**La métrica principal pasa a ser F1.** Lo que interesa medir es que el modelo
+descubra todos los planetas (recall) y que todo lo que señala como planeta lo sea
+(precisión); F1 es la media armónica de las dos. Las otras métricas del objetivo 5
+(AUC-ROC, precisión, recall) se siguen reportando.
+
+Hasta el 14 de septiembre el AUC de validación gobernaba cuatro cosas en
+`train.py` y `04_search.py`: el objetivo de Optuna, la época que se conserva, el
+early stopping y el scheduler (`ReduceLROnPlateau` en modo `max`). Ahora las
+gobierna F1.
+
+**El experimento final usa validación cruzada sobre los 10 folds** (opción d de
+§6.9). En cada ronda un fold es prueba, dos son validación y los siete restantes
+entrenamiento; cada muestra es prueba exactamente una vez, las tres variantes
+rinden el mismo examen en cada ronda y la comparación puede hacerse ronda por
+ronda. Estimación del efecto: el error estándar del AUC baja de ~0,004 a ~0,0013.
+
+**Detalles decididos el 14 de septiembre de 2026:**
+
+1. **F1 gobierna las cuatro funciones**: objetivo de Optuna, época conservada,
+   early stopping y scheduler. Se había aconsejado dejar el AUC o la pérdida en las
+   tres últimas, porque F1 con umbral 0,5 se mueve a saltos (~0,0017 por error con
+   583 muestras); el usuario prefirió F1 en todas.
+2. **Estudio de Optuna nuevo.** El estudio `conv`, que optimizó AUC, se conserva
+   como registro.
+3. **5 semillas por ronda.** La regla de no recortar semillas se mantiene.
+4. **El cruce entre la búsqueda y la validación cruzada se declara** como sesgo
+   menor, sin anidar: afecta a las tres variantes por igual.
+5. **Partición 70/20/10** (entrenamiento, validación, prueba), en lugar de
+   80/10/10. Primero se planteó 70/10/20; el usuario la cambió a 70/20/10 para que
+   Optuna mida sobre una validación más grande (~1.160 muestras en lugar de ~580),
+   ya que la búsqueda solo usa entrenamiento y validación.
+
+6. **Rotación de 10 rondas**, confirmada: en la ronda r (de 1 a 10), prueba
+   F(r−1), validación los dos folds siguientes y entrenamiento los siete
+   restantes, contando los folds en círculo. 10 rondas × 5 semillas × 3
+   variantes = 150 corridas finales. Verificado: ninguna ronda comparte estrellas
+   entre papeles, y `pos_weight` queda entre 1,128 y 1,130.
+7. **La búsqueda de Optuna usa el reparto de la ronda 1**: entrenamiento F3–F9
+   (4.072), validación F1 + F2 (1.164), prueba F0 sin tocar.
+8. **60 ensayos de Optuna por variante**, idéntico en las tres (§5.4): 30 al azar
+   y 30 guiados. Primero se había decidido 50; el usuario confirmó 60.
+9. **Espacio de búsqueda revisado** para el estudio nuevo:
+   - learning rate log-uniforme **[1e-4, 1e-1]** (antes [1e-5, 1e-2]). El
+     mínimo sube porque en la tanda 1 un lr de 1,6e-5 no alcanzó a converger;
+     el máximo sube a 0,1 por decisión del usuario;
+   - **el optimizador pasa a ser un hiperparámetro**: **Adam, AdamW y SGD**
+     (SGD con momentum 0,9 y Nesterov, fijos). Cada mecanismo tiene disponible el
+     optimizador estándar de su familia: Adam para la recurrencia y las
+     referencias, AdamW para la atención, SGD para las convoluciones;
+   - **weight decay con rango propio para AdamW: log-uniforme [1e-5, 1e-1]**,
+     que incluye el 0,01 por defecto de PyTorch. Con el rango común [1e-8, 1e-3]
+     el decay desacoplado de AdamW casi no actúa y lo volvería equivalente a
+     Adam. Adam y SGD conservan [1e-8, 1e-3], donde el decay actúa como L2;
+   - **muestreador TPE multivariado** (`multivariate=True`), para que aprenda las
+     combinaciones: el learning rate útil depende del optimizador (Adam y AdamW
+     rinden entre 1e-4 y 1e-2, SGD entre 1e-2 y 1e-1);
+   - **30 épocas por ensayo** (antes 20): dos de los cinco ensayos de la tanda 1
+     seguían mejorando en la época 20. El experimento final sigue en 50.
+
+   - **30 ensayos al azar antes de que el muestreador se guíe** (Optuna trae 10
+     por defecto; hyperopt, la implementación original de TPE, 20). En Optuna
+     4.8.0 el grupo «bueno» del que aprende TPE es el 10% mejor: con 10 ensayos
+     sería uno solo.
+
+**Terminología, fijada el 14 de septiembre de 2026.** Cada intento de Optuna se
+llama **ensayo** (el *trial* de Optuna); «prueba» queda reservado para el conjunto
+de prueba. Una **tanda** es un grupo de ensayos lanzados juntos; un **estudio**, todos
+los ensayos de una variante; una **corrida**, un entrenamiento completo; una
+**ronda**, un reparto de los folds en la validación cruzada. Las secciones escritas
+antes de esta fecha dicen «prueba» donde hoy se diría «ensayo».
+
+**Implementado y verificado el 14 de septiembre de 2026.**
+
+- `configs/base.yaml`: partición en 10 rondas de 70/20/10, métrica F1,
+  optimizadores con los parámetros de SGD fijos, 30 épocas por ensayo, estudio
+  `{variante}_f1`, 60 ensayos con 30 al azar, TPE multivariado y el espacio con el
+  weight decay condicional.
+- `train.py`: `folds()` materializa el fold de cada muestra en
+  `data/raw/particion.csv` (columna `fold`); `reparto()` y `particion()` arman
+  cada ronda; `entrenar()` recibe la ronda, construye Adam, AdamW o SGD, y usa F1
+  de validación para la época conservada, el early stopping, el scheduler y lo
+  que reporta al ensayo. Guarda F1 y AUC por época en la historia.
+- `04_search.py`: estudio nuevo por variante, objetivo F1, espacio condicional,
+  TPE multivariado con `group=True`, tope de ensayos por variante y verificación
+  del protocolo registrado (espacio, métrica, ronda, épocas, fase aleatoria,
+  muestreador, podador, semilla). La opción `--trials` pasó a `--ensayos`.
+- `runs/index.csv`: columna `ronda`, y F1 primero entre las métricas. Las corridas
+  finales se guardan en `runs/<variante>/<fecha>_<etiqueta>/rondaNN/seed<n>/`.
+
+Verificado con un script de prueba, sin tocar el estudio real: la migración de
+`particion.csv` reproduce exactamente la partición anterior (fold 0 = prueba,
+fold 1 = validación); las 10 rondas no comparten estrellas y cada muestra es
+prueba exactamente una vez; el espacio condicional propone el weight decay
+correcto para cada optimizador; los tres optimizadores entrenan; la época
+conservada es la de mejor F1 y el modelo restaurado reproduce ese F1; el
+entrenamiento con AdamW es reproducible bit a bit; el muestreador multivariado
+maneja el espacio condicional; el script se niega a correr ensayos recortados
+contra el estudio real, registra el protocolo y detecta si cambia; y el estudio
+`conv` de `sweeps/study.db` quedó intacto con sus 5 ensayos.
+
+**Observación de la prueba.** Con 300 muestras, las primeras épocas dan F1 = 0
+mientras el AUC ya está en 0,67: el modelo aún no cruza el umbral 0,5 con ninguna
+muestra. A escala completa no ocurre (la primera época de §5.14 dio F1 0,901), pero
+ilustra el riesgo de regir el early stopping, el scheduler y la poda por F1: una
+configuración que arranca lento puede quedar varias épocas en F1 plano aunque
+esté aprendiendo.
 
 ## 6. Los datos
 
@@ -1544,10 +1725,15 @@ los grupos.
 las tres variantes. Calculándolo desde el fold queda garantizado, porque los
 folds son los mismos.
 
-**La partición está materializada en `data/raw/particion.csv`**, versionado, para
-que no dependa de la versión de scikit-learn ni del orden de lectura. Si el
-conjunto de curvas plegadas cambia, `train.py` falla en vez de regenerarla en
-silencio.
+**Los folds están materializados en `data/raw/particion.csv`**, versionado, con
+el fold de cada muestra, para que no dependan de la versión de scikit-learn ni
+del orden de lectura. Si el conjunto de curvas plegadas cambia, `train.py` falla
+en vez de regenerarlos en silencio. Desde el 14 de septiembre de 2026 cada ronda
+de la validación cruzada arma su 70/20/10 a partir de esos folds (§5.15); en la
+ronda 1, la de la búsqueda, son 4.072 / 1.164 / 583.
+
+La tabla que sigue es la partición única 80/10/10 que se usó hasta esa fecha,
+incluida la primera tanda de `conv`:
 
 | Partición | Muestras | Positivos | Estrellas | `pos_weight` |
 |---|---:|---:|---:|---:|
@@ -1557,6 +1743,118 @@ silencio.
 
 Cero estrellas compartidas entre particiones, verificado en el código en cada
 carga.
+
+### 6.9 ¿Es la tarea demasiado fácil? — medido
+
+Medido el 14 de septiembre de 2026, a raíz del AUC de validación de 0,9922 en la
+primera tanda de `conv`, sobre el conjunto de validación (583 muestras). El
+conjunto de prueba no se tocó.
+
+**Líneas base simples, entrenadas en el fold de entrenamiento:**
+
+| Modelo | AUC val |
+|---|---:|
+| Regresión logística sobre los 2.202 bins, C = 0,001 | 0,943 |
+| La misma, solo vista global / solo vista local | 0,818 / 0,908 |
+| Boosting sobre solo el ruido fuera de tránsito (2 rasgos) | 0,822 |
+| Boosting sobre 6 rasgos visibles hechos a mano | 0,943 |
+| `conv`, prueba #3 de la tanda 1 | **0,992** |
+
+Los 6 rasgos son el ruido fuera de tránsito de cada vista, la profundidad del
+mínimo lejos del centro (el secundario), el ancho del tránsito en cada vista y
+la cantidad de bins con valor repetido (relleno de vacíos). La tarea no es
+trivialmente separable: la red supera con holgura a los modelos simples. Pero
+una parte grande del camino se recorre con rasgos simples.
+
+**Corrección de la regresión logística.** La primera medición, 0,872, usaba
+C = 0,1 sin barrer la regularización. Barriendo C de 10⁻⁴ a 10, el mejor es
+C = 0,001 con 0,943. Como C se eligió mirando validación, la cifra es algo
+optimista.
+
+**Comparación con AstroNet usando la línea base lineal como vara.** El modelo
+lineal de AstroNet sobre global + local da 0,963 en su prueba; el nuestro, 0,943
+en validación. Por vista: global 0,922 contra 0,818, local 0,933 contra 0,908. Con
+esa vara **nuestro conjunto no es más fácil que el de AstroNet: es algo más
+difícil para un modelo lineal**, sobre todo en la vista global. La distancia entre
+lo lineal y la red es mayor en el nuestro (0,943 → 0,992) que en el de AstroNet
+(0,963 → 0,988). Es una comparación indicativa: validación contra prueba,
+preprocesamientos distintos y modelos lineales entrenados distinto.
+
+**Un atajo: la normalización borra la profundidad pero no la relación
+señal-ruido.** Al dividir por `|mín|`, el ruido fuera de tránsito queda medido en
+unidades de la profundidad, es decir ≈ 1/SNR. Spearman entre el ruido global
+normalizado y `koi_model_snr`: **−0,836**. Los negativos tienen SNR mediana 118 y
+ruido normalizado 0,033; los positivos, SNR 28,6 y ruido 0,101. El ruido solo
+separa con AUC 0,822. Es información física legítima y afecta a las tres
+variantes por igual, porque reciben las mismas entradas, pero contradice en parte
+la razón 2 de la normalización (§6.6): la profundidad sigue viajando en la curva,
+como nivel de ruido.
+
+**Por qué este conjunto es más fácil que el de HC2025:**
+
+- Positivos CONFIRMED, no candidatos: `koi_score` mediano 1,0 (media 0,960).
+- Negativos solo con causa visible en la curva (§6.4): `koi_score` mediano 0,0
+  (media 0,038). Se excluyen los 1.977 CANDIDATE y los falsos positivos solo por
+  centroide o efeméride, que son los más difíciles. El conjunto queda formado por
+  casos en que el Robovetter estuvo seguro, y las banderas `nt` y `ss` que definen
+  los negativos se calcularon sobre el propio flujo.
+- HC2025 usa PC contra AFP + NTP de DR24, incluidas las binarias de fondo, y reconoce
+  ruido de etiqueta por el cruce DR24–DR25 (§4.2, §4.9).
+
+**Por tipo de negativo** (regresión logística sobre bins, C = 0,1): positivos contra
+binarias 0,902; contra no-tránsito 0,802. El no-tránsito es el grupo más difícil
+para un modelo simple.
+
+**El riesgo para la tesis no es un resultado falso sino un techo.** Si las tres
+variantes quedan cerca de 0,99, las diferencias pueden perderse en el ruido: el
+error estándar aproximado del AUC con 583 muestras es ~0,004. Respuesta decidida:
+un segundo conjunto de datos más difícil (§6.10).
+
+**Corrección: ninguna normalización quita el atajo del SNR.** Se había propuesto
+cambiar a la normalización robusta de NewWorlds para eliminarlo. No sirve: el SNR
+es un cociente entre profundidad y ruido, y dividir la curva por cualquier número
+lo deja igual. Con la normalización por `|mín|` el SNR aparece como nivel de
+ruido; con la robusta, que mide en sigmas, aparece como profundidad del tránsito.
+Solo cambia de lugar. Neutralizarlo exigiría tocar los datos (igualar la
+distribución de SNR entre clases, o agregar ruido a las muestras de SNR alto), o
+aceptarlo y reportar el rendimiento por tramos de SNR, que ya está previsto en el
+objetivo 7.
+
+**Vínculo KOI ↔ TCE en entregas anteriores.** 5.731 de las 5.819 muestras vienen
+de KOIs con TCE de la entrega DR25; 88 vienen de entregas anteriores (47 de
+`q1_q16_tce`, 41 de `q1_q17_dr24_tce`), 86 de ellas negativas. Para esas 88, el
+número de TCE podría no apuntar a la misma señal en el DVT. Pendiente de verificar
+comparando `TPERIOD` del DVT con `koi_period` (script listo; requiere el disco D:).
+
+### 6.10 Dos conjuntos de datos — POSTERGADO COMO MEJORA FUTURA
+
+Planteado el 14 de septiembre de 2026 en respuesta al posible techo de §6.9. Tras
+revisar los conjuntos de AstroNet y HC2025 (§3.4), **el usuario decidió no
+cambiarlo por ahora**: el techo se ataca midiendo con más precisión, con
+validación cruzada (§5.15). El conjunto ampliado queda como posible agregado si
+se completan todos los pasos de la hoja de ruta. La opción c de §6.9 (neutralizar
+el SNR) quedó descartada. Lo que sigue es lo planteado, para retomarlo.
+
+- **Se construye un segundo conjunto, más difícil, sin tocar el actual.** Los dos
+  quedan disponibles para investigar cómo reacciona cada variante ante cada uno,
+  y para probar modelos entrenados en uno sobre el otro. El conjunto actual no se
+  borra: es un recurso de investigación.
+- **Positivos: solo planetas CONFIRMED, en los dos.** Los candidatos no entran,
+  porque pueden resultar ser falsos positivos.
+- **Negativos del conjunto nuevo: se agregan los falsos positivos que el actual
+  excluía** por centroide o efeméride (§6.4), los más difíciles. Del NEA: 1.119
+  de los 4.839 falsos positivos solo tienen esas causas.
+- **Descarga propia para el conjunto nuevo**, aunque repita estrellas del actual.
+  El almacenamiento no es una restricción.
+- **Los objetivos específicos inscritos pueden ajustarse** mientras sean coherentes
+  con la investigación, al menos hasta la presentación de avance. El objetivo 1
+  dice «KOIs identificados como falsos positivos como negativos», sin restringir la
+  causa: el conjunto nuevo es la lectura literal, y el actual un refinamiento.
+
+Pendiente de decidir: los nombres de los dos conjuntos, si los falsos positivos
+nuevos entran todos o con algún filtro, cómo se particiona el conjunto nuevo
+respecto del actual, cómo se separan los estudios de Optuna y qué experimentos se
+corren sobre cada uno (§8).
 
 ## 7. Estructura del repositorio
 
@@ -1577,7 +1875,7 @@ tesisNNexo/
 ├── runs/
 │   ├── index.csv          registro acumulado de todas las corridas
 │   ├── final/             modelos definitivos (SÍ versionados)
-│   └── <variante>/<fecha>_<etiqueta>/seed<n>/
+│   └── <variante>/<fecha>_<etiqueta>/rondaNN/seed<n>/
 ├── scripts/{01_build_dataset,02_match_budget,03_run_all}.py
 ├── docs/
 └── tests/
@@ -1591,9 +1889,12 @@ lado a lado son la evidencia de que el control experimental existió.
 `sweeps/` como un único archivo SQLite de Optuna; `runs/` contiene solo el
 experimento final. Mezclarlos generaría decenas de carpetas por variante.
 
-**Etiquetas.** `runs/<variante>/<fecha>_<etiqueta>/seed<n>/`. La etiqueta nombra
-una tanda (`base`, `lr-ajustado`, `budget-400k`); la semilla identifica la
-repetición dentro de la tanda. Nada se sobrescribe al reentrenar.
+**Etiquetas.** `runs/<variante>/<fecha>_<etiqueta>/rondaNN/seed<n>/`. La etiqueta
+nombra una tanda (`base`, `lr-ajustado`, `budget-400k`); la ronda, el reparto de
+los folds; la semilla, la repetición dentro de la ronda. Nada se sobrescribe al
+reentrenar. `runs/index.csv` lleva una fila por corrida con fecha, variante,
+etiqueta, ronda, semilla, parámetros, F1, precisión, recall, AUC, épocas, minutos
+y notas.
 
 **Versionado.** Se versiona el código, las configuraciones, `runs/index.csv`, los
 `metrics.json` y `config.yaml` de cada corrida, `sweeps/study.db` y todo
@@ -1661,9 +1962,13 @@ Actualizado al 11 de septiembre de 2026.
 - **`scripts/04_search.py`** — una tanda de Optuna por invocación, reanudable.
   Verificado contra una base de prueba: continúa entre tandas sin repetir
   puntos, protege el estudio real y la poda funciona de punta a punta. Ver §5.12.
-- **Primera tanda de la búsqueda sobre `conv`**: 5 pruebas completas en
-  3 h 59 min, sin fallos. Mejor AUC de validación 0,9922 (prueba #3). Guardada
-  en `sweeps/study.db`. Ver §5.12.
+- **Primera tanda de la búsqueda sobre `conv`**: 5 ensayos completos, sin
+  fallos. Mejor AUC de validación 0,9922 (ensayo #3). Guardada en
+  `sweeps/study.db` como estudio `conv`, que queda de registro. Ver §5.12.
+- **Protocolo de §5.15 implementado y verificado** (14-sep-2026): F1 en las
+  cuatro funciones, 10 rondas de 70/20/10 con los folds en `particion.csv`,
+  optimizador en la búsqueda (Adam, AdamW, SGD), weight decay condicional, TPE
+  multivariado con 30 ensayos al azar, estudios nuevos `{variante}_f1`.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -1714,12 +2019,17 @@ Actualizado al 11 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **Siguientes tandas de `conv`**:
-  `python scripts/04_search.py --variante conv --trials 5`. Con 5 pruebas
-  completas el podador ya tiene referencia, así que desde la segunda tanda puede
-  cortar.
-- **Decidir el número de pruebas de Optuna por variante**, idéntico entre las
-  tres (§5.4).
+- **Estudio `conv_f1`, 60 ensayos en tandas de 5**:
+  `python scripts/04_search.py --variante conv --ensayos 5`. La primera tanda se
+  lanzó el 14 de septiembre de 2026.
+- **Medir en limpio el tiempo por época**, sin otro uso del equipo (§5.12).
+- **Verificar el vínculo TCE de los 88 KOIs de entregas anteriores a DR25**,
+  comparando períodos contra el DVT; requiere el disco D: (§6.9).
+
+**Posible agregado futuro**, si se completan todos los pasos:
+
+- Segundo conjunto de datos, con todos los falsos positivos como negativos
+  (§6.10).
 
 **Pendiente posterior**
 
@@ -1939,9 +2249,10 @@ El cruce está cerca de los 1.000 pasos. Por eso ExoNet aplica su atención sobr
 Mejora de 7,2×. En producción con lotes de 50: 5,0 s/estrella al inicio, 5,7 s al
 final de 4 horas.
 
-**Búsqueda de Optuna, `conv` (804.015 parámetros), 4.653 muestras de
-entrenamiento:** 146 s por época de media (85–177), ~47 min por prueba de 20
-épocas, 3 h 59 min la primera tanda de 5 pruebas sin poda (§5.12).
+**Entrenamiento de `conv` (804.015 parámetros), 4.653 muestras:** 64 s por época
+aislada. Pendiente medirlo en limpio sobre una corrida completa: los tiempos de la
+primera tanda de búsqueda (3 h 59 min) no valen, el equipo se usó en paralelo
+(§5.12).
 
 ## 17. Problemas técnicos del entorno
 

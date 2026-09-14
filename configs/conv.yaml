@@ -3,7 +3,7 @@
 # La profundidad NO se configura: la fija el campo receptivo necesario para
 # cubrir la vista, 8 bloques en la rama global y 5 en la local (§5.9). Tampoco
 # tiene grados de libertad propios en la búsqueda: solo varía el espacio común
-# de base.yaml, y C_mec queda en 130 en todas las pruebas.
+# de base.yaml, y C_mec queda en 130 en todos los ensayos.
 mecanismo:
   tipo: conv
   kernel: 3

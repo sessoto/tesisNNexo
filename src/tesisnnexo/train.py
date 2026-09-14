@@ -1,5 +1,5 @@
 """
-Una corrida = una configuración + una semilla.
+Una corrida = una configuración + una semilla + una ronda.
 
 Es el único camino de entrenamiento: las tres variantes, la búsqueda de Optuna y
 el experimento final pasan por `entrenar()`. Si alguna variante necesitara una
@@ -7,13 +7,22 @@ excepción acá, el control experimental se habría roto (CONTEXTO.md §7).
 
     config (base.yaml + <variante>.yaml)
       → budget.py despeja C_mec bajo el techo                    (§5.7)
-      → partición fija, agrupada por kepid                        (§6.8)
+      → reparto de la ronda sobre diez folds fijos por kepid      (§5.15, §6.8)
       → entrenamiento con pos_weight del fold de entrenamiento    (§6.8)
-      → AUC de validación cada época; prueba solo en corridas finales
+      → F1 de validación cada época; prueba solo en corridas finales
 
-Protocolo. Referenciado a CONTEXTO.md §5.14; los valores se confirmaron el 11 de
-septiembre de 2026, y este archivo no fija ninguno: todos se leen de la
-configuración.
+Protocolo. Referenciado a CONTEXTO.md §5.14 y §5.15; confirmado el 11 de
+septiembre de 2026 y revisado el 14. Este archivo no fija ningún valor: todos se
+leen de la configuración.
+
+  - La métrica de validación (`entrenamiento.metrica`, F1 con umbral 0,5)
+    gobierna cuatro cosas: la época que se conserva, el early stopping, el
+    scheduler y, a través de `04_search.py`, el objetivo de Optuna.
+  - Rondas: en la ronda r la prueba es el fold r-1, la validación los dos folds
+    siguientes y el entrenamiento los siete restantes (70/20/10). La búsqueda
+    usa siempre la ronda de `particion.ronda_busqueda`.
+  - Optimizador: adam, adamw o sgd (con momentum y Nesterov fijos en la
+    configuración). Lo elige Optuna.
 
   - Pérdida: `BCEWithLogitsLoss` con `pos_weight` = negativos/positivos del fold
     de entrenamiento, recalculado siempre desde el fold real. Solo en la pérdida
@@ -30,7 +39,7 @@ configuración.
 
 Uso:
     python -m tesisnnexo.train --variante conv --semilla 0 --epocas 2 --limite 400
-    python -m tesisnnexo.train --variante conv --semilla 0 --final --guardar --etiqueta base
+    python -m tesisnnexo.train --variante conv --ronda 3 --semilla 0 --final --guardar --etiqueta base
 """
 from __future__ import annotations
 
@@ -127,44 +136,86 @@ def cargar_datos(directorio: str | Path) -> dict:
     return datos
 
 
-def particion(datos: dict, config: dict) -> dict[str, np.ndarray]:
-    """Índices de entrenamiento, validación y prueba. Fija para todo el experimento.
+def _calcular_folds(datos: dict, cfg: dict) -> np.ndarray:
+    y = datos["y"].numpy().astype(int)
+    sgkf = StratifiedGroupKFold(n_splits=cfg["n_splits"], shuffle=True,
+                                random_state=cfg["random_state"])
+    fold = np.full(len(y), -1, dtype=int)
+    for i, (_, prueba) in enumerate(sgkf.split(np.zeros(len(y)), y, datos["kepid"])):
+        fold[prueba] = i
+    return fold
+
+
+def _escribir_folds(ruta: Path, datos: dict, fold: np.ndarray) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    y = datos["y"].numpy().astype(int)
+    with open(ruta, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["kepoi_name", "kepid", "label", "fold"])
+        for fila in zip(datos["koi"], datos["kepid"], y, fold):
+            w.writerow(fila)
+
+
+def folds(datos: dict, config: dict) -> np.ndarray:
+    """El fold (0..n_splits-1) de cada muestra. Fijo para todo el experimento.
 
     La primera vez se calcula con `StratifiedGroupKFold` agrupando por kepid y
     se guarda en `data/raw/particion.csv`, que está versionado. Después se lee
-    de ahí, para que la partición no dependa de la versión de scikit-learn ni
-    del orden de los archivos. Si el conjunto de muestras cambió —otro fold.py,
-    otro catálogo— falla en vez de regenerar en silencio.
+    de ahí, para que no dependa de la versión de scikit-learn ni del orden de los
+    archivos. Si el conjunto de muestras cambió —otro fold.py, otro catálogo—
+    falla en vez de regenerar en silencio.
+
+    Migración: hasta el 14 de septiembre de 2026 el archivo guardaba solo la
+    partición única 80/10/10 (fold 0 prueba, fold 1 validación). Si lo encuentra
+    en ese formato, recalcula los folds, verifica que reproducen exactamente esa
+    partición y lo reescribe con la columna `fold`.
     """
     cfg = config["particion"]
     ruta = RAIZ / cfg["archivo"]
     koi = datos["koi"]
+    if not ruta.exists():
+        fold = _calcular_folds(datos, cfg)
+        _escribir_folds(ruta, datos, fold)
+        return fold
 
-    if ruta.exists():
-        with open(ruta, encoding="utf-8") as f:
-            asignado = {r["kepoi_name"]: r["particion"] for r in csv.DictReader(f)}
-        if set(asignado) != set(koi):
-            raise ValueError(
-                f"{ruta.name} no coincide con las curvas plegadas actuales "
-                f"({len(asignado)} contra {len(koi)} KOIs). Si el cambio es "
-                "deliberado, borrarlo para regenerarlo; si no, algo cambió en fold.py.")
-        parte = np.array([asignado[k] for k in koi])
-    else:
-        y = datos["y"].numpy().astype(int)
-        sgkf = StratifiedGroupKFold(n_splits=cfg["n_splits"], shuffle=True,
-                                    random_state=cfg["random_state"])
-        folds = [prueba for _, prueba in sgkf.split(np.zeros(len(y)), y, datos["kepid"])]
-        parte = np.full(len(y), "entrenamiento", dtype="<U13")
-        parte[folds[0]] = "prueba"
-        parte[folds[1]] = "validacion"
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        with open(ruta, "w", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            w.writerow(["kepoi_name", "kepid", "label", "particion"])
-            for fila in zip(koi, datos["kepid"], y, parte):
-                w.writerow(fila)
+    with open(ruta, encoding="utf-8") as f:
+        filas = list(csv.DictReader(f))
+    guardado = {r["kepoi_name"]: r for r in filas}
+    if set(guardado) != set(koi):
+        raise ValueError(
+            f"{ruta.name} no coincide con las curvas plegadas actuales "
+            f"({len(guardado)} contra {len(koi)} KOIs). Si el cambio es "
+            "deliberado, borrarlo para regenerarlo; si no, algo cambió en fold.py.")
+    if "fold" in filas[0]:
+        return np.array([int(guardado[k]["fold"]) for k in koi])
 
-    idx = {n: np.flatnonzero(parte == n) for n in PARTICIONES}
+    antigua = np.array([guardado[k]["particion"] for k in koi])
+    fold = _calcular_folds(datos, cfg)
+    if not (np.array_equal(fold == 0, antigua == "prueba")
+            and np.array_equal(fold == 1, antigua == "validacion")):
+        raise ValueError(f"los folds recalculados no reproducen la partición guardada en "
+                         f"{ruta.name}; no se migra")
+    _escribir_folds(ruta, datos, fold)
+    return fold
+
+
+def reparto(ronda: int, config: dict) -> dict[str, list[int]]:
+    """Qué folds cumplen cada papel en la ronda (1..rondas), contando en círculo."""
+    cfg = config["particion"]
+    n, n_te, n_va = cfg["n_splits"], cfg["folds_prueba"], cfg["folds_validacion"]
+    if not 1 <= ronda <= cfg["rondas"]:
+        raise ValueError(f"ronda {ronda} fuera de 1..{cfg['rondas']}")
+    inicio = (ronda - 1) * n_te
+    orden = [(inicio + k) % n for k in range(n)]
+    return {"prueba": orden[:n_te], "validacion": orden[n_te:n_te + n_va],
+            "entrenamiento": orden[n_te + n_va:]}
+
+
+def particion(datos: dict, config: dict, ronda: int) -> dict[str, np.ndarray]:
+    """Índices de entrenamiento, validación y prueba de la ronda."""
+    fold = folds(datos, config)
+    papeles = reparto(ronda, config)
+    idx = {n: np.flatnonzero(np.isin(fold, papeles[n])) for n in PARTICIONES}
 
     # La garantía que justifica agrupar (§6.8): ninguna estrella en dos particiones.
     estrellas = {n: set(datos["kepid"][i].tolist()) for n, i in idx.items()}
@@ -205,22 +256,46 @@ def metricas(y: np.ndarray, prob: np.ndarray, umbral: float) -> dict:
     }
 
 
-def entrenar(config: dict, semilla: int, *, final: bool = False,
+OPTIMIZADORES = ("adam", "adamw", "sgd")
+
+
+def _optimizador(parametros, ent: dict) -> torch.optim.Optimizer:
+    """Adam y SGD aplican el weight decay como L2 sobre el gradiente; AdamW lo
+    aplica desacoplado, directo sobre los pesos (§5.15)."""
+    tipo, lr, wd = ent.get("optimizador", "adam"), ent["lr"], ent.get("weight_decay", 0.0)
+    if tipo == "adam":
+        return torch.optim.Adam(parametros, lr=lr, weight_decay=wd)
+    if tipo == "adamw":
+        return torch.optim.AdamW(parametros, lr=lr, weight_decay=wd)
+    if tipo == "sgd":
+        return torch.optim.SGD(parametros, lr=lr, weight_decay=wd,
+                               momentum=ent["sgd"]["momentum"],
+                               nesterov=ent["sgd"]["nesterov"])
+    raise ValueError(f"optimizador desconocido: {tipo!r}; esperaba uno de {OPTIMIZADORES}")
+
+
+def entrenar(config: dict, semilla: int, *, ronda: int | None = None, final: bool = False,
              directorio: Path | None = None, etiqueta: str = "",
              trial=None, limite: int | None = None, epocas: int | None = None,
              verbose: bool = True) -> dict:
-    """Entrena una configuración con una semilla y devuelve sus métricas.
+    """Entrena una configuración con una semilla en una ronda y devuelve sus métricas.
 
+    ronda       reparto de los folds (1..10). Por defecto, el de la búsqueda.
     final       evalúa también sobre el conjunto de prueba. La búsqueda nunca lo hace.
     directorio  si se da, escribe config.yaml, metrics.json y los pesos, y agrega
                 una línea a runs/index.csv. Solo para el experimento final:
                 sweeps/ es exploración y runs/ es el experimento (§7).
-    trial       prueba de Optuna: reporta el AUC de validación cada época y
-                permite al podador cortarla.
+    trial       ensayo de Optuna: le reporta la métrica de validación cada época
+                y permite al podador cortarlo.
     limite      submuestra el entrenamiento, solo para pruebas de humo.
     """
     t0 = time.perf_counter()
     ent = config["entrenamiento"]
+    metrica = ent.get("metrica", "f1")
+    if metrica not in ("f1", "auc"):
+        raise ValueError(f"métrica desconocida: {metrica!r}; esperaba f1 o auc")
+    umbral = ent.get("umbral", 0.5)
+    ronda = ronda or config["particion"]["ronda_busqueda"]
 
     # 1. Presupuesto: C_mec se despeja sobre exactamente el modelo que se entrena.
     tipo, kw = argumentos(config)
@@ -231,7 +306,7 @@ def entrenar(config: dict, semilla: int, *, final: bool = False,
 
     # 2. Datos y partición.
     datos = cargar_datos(config["datos"]["directorio"])
-    idx = particion(datos, config)
+    idx = particion(datos, config, ronda)
     tr, va, te = idx["entrenamiento"], idx["validacion"], idx["prueba"]
     if limite:
         rng = np.random.default_rng(semilla)
@@ -250,10 +325,7 @@ def entrenar(config: dict, semilla: int, *, final: bool = False,
 
     perdida_ent = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(pos_weight))
     perdida_eval = nn.BCEWithLogitsLoss()
-    if ent.get("optimizador", "adam") != "adam":
-        raise ValueError(f"optimizador no implementado: {ent['optimizador']}")
-    opt = torch.optim.Adam(modelo.parameters(), lr=ent["lr"],
-                           weight_decay=ent.get("weight_decay", 0.0))
+    opt = _optimizador(modelo.parameters(), ent)
     sch = None
     cfg_sch = ent.get("scheduler")
     if cfg_sch and cfg_sch.get("tipo") == "plateau":
@@ -263,7 +335,7 @@ def entrenar(config: dict, semilla: int, *, final: bool = False,
     n_epocas = epocas or (ent["epocas_final"] if final else ent["epocas_busqueda"])
     bs = ent["batch_size"]
     gen = torch.Generator().manual_seed(semilla)
-    historia, mejor, sin_mejora = [], {"auc_val": -1.0, "epoca": -1, "estado": None}, 0
+    historia, mejor, sin_mejora = [], {"valor": -1.0, "epoca": -1, "estado": None}, 0
 
     # 4. Épocas.
     for epoca in range(n_epocas):
@@ -285,28 +357,31 @@ def entrenar(config: dict, semilla: int, *, final: bool = False,
             n += len(b)
 
         lg_va = _logits(modelo, xg[va], xl[va])
-        auc_va = float(roc_auc_score(y[va].numpy(), torch.sigmoid(lg_va).numpy()))
+        m_va = metricas(y[va].numpy(), torch.sigmoid(lg_va).numpy(), umbral)
+        valor = m_va[metrica]
         historia.append({"epoca": epoca + 1, "perdida_ent": suma / n,
                          "perdida_val": float(perdida_eval(lg_va, y[va])),
-                         "auc_val": auc_va, "lr": opt.param_groups[0]["lr"],
+                         "f1_val": m_va["f1"], "auc_val": m_va["auc"],
+                         "lr": opt.param_groups[0]["lr"],
                          "segundos": time.perf_counter() - te0})
         if verbose:
             h = historia[-1]
             print(f"  época {epoca + 1:>3}/{n_epocas}  pérdida {h['perdida_ent']:.4f}  "
-                  f"val {h['perdida_val']:.4f}  AUC val {auc_va:.4f}  "
-                  f"lr {h['lr']:.1e}  ({h['segundos']:.0f} s)", flush=True)
+                  f"val {h['perdida_val']:.4f}  F1 val {m_va['f1']:.4f}  "
+                  f"AUC val {m_va['auc']:.4f}  lr {h['lr']:.1e}  ({h['segundos']:.0f} s)",
+                  flush=True)
 
         if sch is not None:
-            sch.step(auc_va)
-        if auc_va > mejor["auc_val"]:
-            mejor = {"auc_val": auc_va, "epoca": epoca + 1,
+            sch.step(valor)
+        if valor > mejor["valor"]:
+            mejor = {"valor": valor, "epoca": epoca + 1,
                      "estado": copy.deepcopy(modelo.state_dict())}
             sin_mejora = 0
         else:
             sin_mejora += 1
 
         if trial is not None:
-            trial.report(auc_va, epoca)
+            trial.report(valor, epoca)
             if trial.should_prune():
                 import optuna
                 raise optuna.TrialPruned()
@@ -314,12 +389,14 @@ def entrenar(config: dict, semilla: int, *, final: bool = False,
             break
 
     # 5. Selección y evaluación.
-    if ent.get("seleccion", "mejor_auc_val") == "mejor_auc_val" and mejor["estado"]:
+    if ent.get("seleccion", "mejor_val") == "mejor_val" and mejor["estado"]:
         modelo.load_state_dict(mejor["estado"])
-    umbral = ent.get("umbral", 0.5)
     res = {
         "variante": tipo,
         "semilla": semilla,
+        "ronda": ronda,
+        "folds": reparto(ronda, config),
+        "metrica": metrica,
         "c_mec": presupuesto.c_mec,
         "parametros": desglose(modelo),
         "pos_weight": pos_weight,
@@ -356,11 +433,12 @@ def _guardar(directorio: Path, config: dict, res: dict, modelo: nn.Module,
 
     fuente = "prueba" if final else "validacion"
     m = res[fuente]
-    fila = [date.today().isoformat(), res["variante"], etiqueta, res["semilla"],
-            res["parametros"]["total"], f"{m['auc']:.4f}", f"{m['precision']:.4f}",
-            f"{m['recall']:.4f}", f"{m['f1']:.4f}", res["epocas_corridas"],
-            f"{res['minutos']:.1f}",
-            f"c_mec={res['c_mec']}; epoca_mejor={res['epoca_mejor']}; metricas={fuente}"]
+    fila = [date.today().isoformat(), res["variante"], etiqueta, res["ronda"],
+            res["semilla"], res["parametros"]["total"], f"{m['f1']:.4f}",
+            f"{m['precision']:.4f}", f"{m['recall']:.4f}", f"{m['auc']:.4f}",
+            res["epocas_corridas"], f"{res['minutos']:.1f}",
+            f"c_mec={res['c_mec']}; epoca_mejor={res['epoca_mejor']}; "
+            f"optimizador={config['entrenamiento'].get('optimizador', 'adam')}; metricas={fuente}"]
     with open(RAIZ / "runs" / "index.csv", "a", newline="", encoding="utf-8") as f:
         csv.writer(f).writerow(fila)
 
@@ -369,6 +447,8 @@ def _guardar(directorio: Path, config: dict, res: dict, modelo: nn.Module,
 def main() -> None:
     ap = argparse.ArgumentParser(description="Entrena una configuración con una semilla.")
     ap.add_argument("--variante", required=True, choices=VARIANTES)
+    ap.add_argument("--ronda", type=int, default=None,
+                    help="reparto de los folds, 1..10; por defecto el de la búsqueda")
     ap.add_argument("--semilla", type=int, default=0)
     ap.add_argument("--epocas", type=int, default=None)
     ap.add_argument("--limite", type=int, default=None,
@@ -380,22 +460,25 @@ def main() -> None:
     args = ap.parse_args()
 
     config = cargar_config(args.variante)
+    ronda = args.ronda or config["particion"]["ronda_busqueda"]
     directorio = None
     if args.guardar:
         directorio = (RAIZ / "runs" / args.variante /
-                      f"{date.today().isoformat()}_{args.etiqueta}" / f"seed{args.semilla}")
-    res = entrenar(config, args.semilla, final=args.final, directorio=directorio,
-                   etiqueta=args.etiqueta, limite=args.limite, epocas=args.epocas)
+                      f"{date.today().isoformat()}_{args.etiqueta}" /
+                      f"ronda{ronda:02d}" / f"seed{args.semilla}")
+    res = entrenar(config, args.semilla, ronda=ronda, final=args.final,
+                   directorio=directorio, etiqueta=args.etiqueta, limite=args.limite,
+                   epocas=args.epocas)
 
-    print(f"\n{res['variante']}  semilla {res['semilla']}  C_mec {res['c_mec']}  "
-          f"parámetros {res['parametros']['total']:,}")
+    print(f"\n{res['variante']}  ronda {res['ronda']}  semilla {res['semilla']}  "
+          f"C_mec {res['c_mec']}  parámetros {res['parametros']['total']:,}")
     print(f"  mejor época {res['epoca_mejor']} de {res['epocas_corridas']}  "
           f"({res['minutos']:.1f} min)  pos_weight {res['pos_weight']:.3f}")
     for fuente in ("validacion", "prueba"):
         if fuente in res:
             m = res[fuente]
-            print(f"  {fuente:<11} AUC {m['auc']:.4f}  precisión {m['precision']:.4f}  "
-                  f"recall {m['recall']:.4f}  F1 {m['f1']:.4f}")
+            print(f"  {fuente:<11} F1 {m['f1']:.4f}  precisión {m['precision']:.4f}  "
+                  f"recall {m['recall']:.4f}  AUC {m['auc']:.4f}")
     if directorio:
         print(f"  guardado en {directorio.relative_to(RAIZ)}")
 
