@@ -1255,6 +1255,41 @@ ilustra el riesgo de regir el early stopping, el scheduler y la poda por F1: una
 configuración que arranca lento puede quedar varias épocas en F1 plano aunque
 esté aprendiendo.
 
+**Primera tanda del estudio `conv_f1`** (14 de septiembre de 2026, 194,8 min, 5
+ensayos completos, ninguno fallido, sin poda porque el podador necesita 5 ensayos
+completos). Ronda 1: validación de 1.164 muestras (547 positivos, 617 negativos).
+Métricas de la época conservada, con umbral 0,5:
+
+| # | Optimizador | lr | Lote | F1 | Precisión | Recall | AUC | VP | FN | FP | VN | Época |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **0** | **Adam** | **4,43e-3** | **64** | **0,9657** | 0,9537 | **0,9781** | **0,9911** | 535 | 12 | 26 | 591 | 27 de 30 |
+| 1 | SGD | 2,4e-2 | 32 | 0,9594 | 0,9466 | 0,9726 | 0,9890 | 532 | 15 | 30 | 587 | 20 de 30 |
+| 2 | Adam | 8,6e-2 | 32 | 0,6394 | 0,4699 | 1,0000 | 0,5000 | 547 | 0 | 617 | 0 | 3 de 13 |
+| 3 | Adam | 6,22e-4 | 64 | 0,9586 | **0,9648** | 0,9525 | 0,9878 | 521 | 26 | 19 | 598 | 18 de 28 |
+| 4 | AdamW | 1,20e-3 | 64 | 0,9617 | 0,9599 | 0,9634 | 0,9909 | 527 | 20 | 22 | 595 | 27 de 30 |
+
+Resto de hiperparámetros: #0 dropouts 0,106 / 0,226, weight decay 8,26e-7; #1
+0,018 / 0,030, 2,24e-4; #2 0,030 / 0,224, 1,18e-6; #3 0,005 / 0,216, 2,57e-5; #4
+0,167 / 0,235, weight decay de AdamW 2,85e-4.
+
+Lo que se observa, sin sacar conclusiones todavía:
+
+- **El ensayo #2 divergió**: Adam con lr 0,086 colapsó a clasificar todo como
+  planeta (AUC exactamente 0,5). Su F1, 0,639, es **el piso de este conjunto**: el
+  F1 de decir «planeta» a todo, con precisión igual a la proporción de positivos
+  (0,47) y recall 1. El early stopping lo cortó en la época 13.
+- Los cuatro que aprendieron quedan entre 0,959 y 0,966, muy juntos. Con 1.164
+  muestras de validación, cada error mueve el F1 en ~0,0009: la diferencia entre
+  el #0 y el #4 son unos 4 errores.
+- Los tres optimizadores funcionan. SGD rindió con lr 0,024, en la zona alta del
+  rango, como se esperaba.
+- El #0 y el #4 tuvieron su mejor época en la 27 de 30: el tope de 30 épocas
+  todavía puede estar cortando mejoras.
+- El F1 de validación salta fuerte entre épocas (en el #4, de 0,957 a 0,917 de una
+  época a la siguiente, con el AUC estable en ~0,988).
+- Tiempos por época: 78 a 95 s. Pendiente saber si el equipo se usó en paralelo
+  antes de tomarlos como la medición en limpio de §5.12.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -1969,6 +2004,9 @@ Actualizado al 11 de septiembre de 2026.
   cuatro funciones, 10 rondas de 70/20/10 con los folds en `particion.csv`,
   optimizador en la búsqueda (Adam, AdamW, SGD), weight decay condicional, TPE
   multivariado con 30 ensayos al azar, estudios nuevos `{variante}_f1`.
+- **Primera tanda del estudio `conv_f1`** (14-sep-2026): 5 ensayos completos en
+  194,8 min, sin fallos. Mejor F1 de validación 0,9657 (ensayo #0, Adam, lr
+  4,43e-3). Uno divergió y marcó el piso de F1 del conjunto, 0,639. Ver §5.15.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -2020,8 +2058,8 @@ Actualizado al 11 de septiembre de 2026.
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
 - **Estudio `conv_f1`, 60 ensayos en tandas de 5**:
-  `python scripts/04_search.py --variante conv --ensayos 5`. La primera tanda se
-  lanzó el 14 de septiembre de 2026.
+  `python scripts/04_search.py --variante conv --ensayos 5`. Van 5 de 60; desde
+  la segunda tanda el podador ya puede cortar.
 - **Medir en limpio el tiempo por época**, sin otro uso del equipo (§5.12).
 - **Verificar el vínculo TCE de los 88 KOIs de entregas anteriores a DR25**,
   comparando períodos contra el DVT; requiere el disco D: (§6.9).

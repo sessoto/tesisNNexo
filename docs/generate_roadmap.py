@@ -625,7 +625,7 @@ def main():
          "eso vale más que la velocidad que no se tiene.", VERDE)
 
     paso(doc, "3.2", "Búsqueda de hiperparámetros por variante",
-         estado="EN CURSO · tanda 1 de conv hecha el 11-sep-2026")
+         estado="EN CURSO · conv_f1: 5 de 60 ensayos")
     bullet(doc, "scripts/04_search.py corre una tanda por invocación y es reanudable: "
                 "python scripts/04_search.py --variante conv --ensayos 5. Verificado "
                 "que continúa entre tandas sin repetir puntos, que protege el "
@@ -636,6 +636,13 @@ def main():
          "weight decay condicional, TPE multivariado con 30 ensayos al azar, 30 "
          "épocas por ensayo y estudios nuevos {variante}_f1. Verificado sin tocar el "
          "estudio real. Detalle en CONTEXTO.md §5.15.", VERDE)
+    nota(doc, "CONV_F1, TANDA 1 — 14-SEP-2026",
+         "5 ensayos completos en 194,8 min, sin fallos y sin poda. Mejor F1 de "
+         "validación 0,9657 (ensayo #0: Adam, lr 4,43e-3, lote 64; precisión 0,954, "
+         "recall 0,978, AUC 0,991). Los cuatro que aprendieron quedan entre 0,959 y "
+         "0,966; los tres optimizadores funcionan. Uno divergió (Adam, lr 0,086) y "
+         "marcó el piso de F1 del conjunto: 0,639, el de decir planeta a todo. Van "
+         "5 de 60 ensayos. Detalle en CONTEXTO.md §5.15.", VERDE)
     nota(doc, "TANDA 1 DE CONV — 11-SEP-2026",
          "5 pruebas completas, sin fallos y sin poda (el podador necesita 5 "
          "completas como referencia). AUC de validación entre 0,983 y 0,992; la "
