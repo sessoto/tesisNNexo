@@ -1,0 +1,112 @@
+estudio 'conv_f1' en sqlite:///C:/Users/p_373/OneDrive/Escritorio/Projectos Mati/NewWorlds/tesisNNexo/sweeps/study.db
+  ensayos hechos: 34 de 60   esta tanda: 5   fase: guiada por el historial (los primeros 30 son al azar)   semilla del muestreador: 35
+  métrica: f1 de validación   ronda 1   épocas por ensayo: 30
+
+--- ensayo #35   lr=0.079   optimizador=sgd   dropout_cabeza=0.133   dropout_mecanismo=0.097   batch_size=32   weight_decay=2.73e-08
+  época   1/30  pérdida 0.4165  val 0.2761  F1 val 0.8845  AUC val 0.9749  lr 7.9e-02  (71 s)
+  época   2/30  pérdida 0.3111  val 0.4505  F1 val 0.8874  AUC val 0.9797  lr 7.9e-02  (67 s)
+  época   3/30  pérdida 0.2878  val 0.1974  F1 val 0.9251  AUC val 0.9812  lr 7.9e-02  (67 s)
+  época   4/30  pérdida 0.2629  val 0.1972  F1 val 0.9271  AUC val 0.9848  lr 7.9e-02  (68 s)
+  época   5/30  pérdida 0.2391  val 0.1795  F1 val 0.9290  AUC val 0.9842  lr 7.9e-02  (69 s)
+  época   6/30  pérdida 0.2386  val 0.2630  F1 val 0.9237  AUC val 0.9888  lr 7.9e-02  (67 s)
+  época   7/30  pérdida 0.2021  val 0.1618  F1 val 0.9430  AUC val 0.9881  lr 7.9e-02  (67 s)
+  época   8/30  pérdida 0.2088  val 0.1949  F1 val 0.9484  AUC val 0.9858  lr 7.9e-02  (67 s)
+  época   9/30  pérdida 0.2094  val 0.1836  F1 val 0.9361  AUC val 0.9872  lr 7.9e-02  (68 s)
+  época  10/30  pérdida 0.1975  val 0.1662  F1 val 0.9455  AUC val 0.9885  lr 7.9e-02  (68 s)
+
+--- ensayo #36   lr=0.053   optimizador=sgd   dropout_cabeza=0.172   dropout_mecanismo=0.030   batch_size=16   weight_decay=1.11e-08
+  época   1/30  pérdida 0.4176  val 0.2229  F1 val 0.9074  AUC val 0.9767  lr 5.3e-02  (66 s)
+  época   2/30  pérdida 0.3374  val 0.1839  F1 val 0.9263  AUC val 0.9802  lr 5.3e-02  (65 s)
+  época   3/30  pérdida 0.3074  val 0.1557  F1 val 0.9468  AUC val 0.9880  lr 5.3e-02  (64 s)
+  época   4/30  pérdida 0.3024  val 0.1595  F1 val 0.9437  AUC val 0.9890  lr 5.3e-02  (66 s)
+  época   5/30  pérdida 0.2621  val 0.2641  F1 val 0.9034  AUC val 0.9865  lr 5.3e-02  (64 s)
+  época   6/30  pérdida 0.2762  val 0.1549  F1 val 0.9517  AUC val 0.9887  lr 5.3e-02  (64 s)
+  época   7/30  pérdida 0.2421  val 0.2040  F1 val 0.9493  AUC val 0.9890  lr 5.3e-02  (65 s)
+  época   8/30  pérdida 0.2180  val 0.3300  F1 val 0.9063  AUC val 0.9858  lr 5.3e-02  (64 s)
+  época   9/30  pérdida 0.2295  val 0.2879  F1 val 0.9412  AUC val 0.9867  lr 5.3e-02  (65 s)
+  época  10/30  pérdida 0.2240  val 0.1986  F1 val 0.9647  AUC val 0.9908  lr 5.3e-02  (64 s)
+  época  11/30  pérdida 0.2068  val 0.2054  F1 val 0.9507  AUC val 0.9898  lr 5.3e-02  (64 s)
+  época  12/30  pérdida 0.2291  val 0.1115  F1 val 0.9597  AUC val 0.9921  lr 5.3e-02  (65 s)
+  época  13/30  pérdida 0.1665  val 0.2029  F1 val 0.9486  AUC val 0.9896  lr 5.3e-02  (66 s)
+  época  14/30  pérdida 0.1705  val 0.1852  F1 val 0.9491  AUC val 0.9904  lr 5.3e-02  (65 s)
+  época  15/30  pérdida 0.1622  val 0.3639  F1 val 0.9474  AUC val 0.9871  lr 5.3e-02  (65 s)
+  época  16/30  pérdida 0.1578  val 0.1740  F1 val 0.9568  AUC val 0.9901  lr 5.3e-02  (64 s)
+  época  17/30  pérdida 0.0836  val 0.2212  F1 val 0.9584  AUC val 0.9897  lr 2.7e-02  (65 s)
+  época  18/30  pérdida 0.0638  val 0.2494  F1 val 0.9580  AUC val 0.9921  lr 2.7e-02  (65 s)
+  época  19/30  pérdida 0.0566  val 0.2782  F1 val 0.9536  AUC val 0.9915  lr 2.7e-02  (65 s)
+  época  20/30  pérdida 0.0566  val 0.2081  F1 val 0.9568  AUC val 0.9915  lr 2.7e-02  (65 s)
+
+--- ensayo #37   lr=0.041   optimizador=sgd   dropout_cabeza=0.173   dropout_mecanismo=0.018   batch_size=16   weight_decay=1.05e-08
+  época   1/30  pérdida 0.3908  val 0.2052  F1 val 0.9086  AUC val 0.9749  lr 4.1e-02  (65 s)
+  época   2/30  pérdida 0.3039  val 0.2649  F1 val 0.9279  AUC val 0.9815  lr 4.1e-02  (65 s)
+  época   3/30  pérdida 0.2679  val 0.1262  F1 val 0.9565  AUC val 0.9904  lr 4.1e-02  (65 s)
+  época   4/30  pérdida 0.2360  val 0.1285  F1 val 0.9512  AUC val 0.9901  lr 4.1e-02  (65 s)
+  época   5/30  pérdida 0.2274  val 0.1622  F1 val 0.9521  AUC val 0.9882  lr 4.1e-02  (65 s)
+  época   6/30  pérdida 0.1996  val 0.1603  F1 val 0.9471  AUC val 0.9896  lr 4.1e-02  (64 s)
+  época   7/30  pérdida 0.1791  val 0.1709  F1 val 0.9500  AUC val 0.9897  lr 4.1e-02  (65 s)
+  época   8/30  pérdida 0.1783  val 0.2110  F1 val 0.9475  AUC val 0.9903  lr 4.1e-02  (65 s)
+  época   9/30  pérdida 0.1633  val 0.1795  F1 val 0.9407  AUC val 0.9930  lr 4.1e-02  (65 s)
+  época  10/30  pérdida 0.1035  val 0.1463  F1 val 0.9629  AUC val 0.9927  lr 2.1e-02  (65 s)
+  época  11/30  pérdida 0.0822  val 0.1779  F1 val 0.9557  AUC val 0.9907  lr 2.1e-02  (65 s)
+  época  12/30  pérdida 0.0879  val 0.1584  F1 val 0.9563  AUC val 0.9912  lr 2.1e-02  (65 s)
+  época  13/30  pérdida 0.0642  val 0.2053  F1 val 0.9552  AUC val 0.9927  lr 2.1e-02  (65 s)
+  época  14/30  pérdida 0.0580  val 0.2343  F1 val 0.9578  AUC val 0.9899  lr 2.1e-02  (65 s)
+  época  15/30  pérdida 0.0612  val 0.2340  F1 val 0.9526  AUC val 0.9913  lr 2.1e-02  (65 s)
+  época  16/30  pérdida 0.0620  val 0.1893  F1 val 0.9539  AUC val 0.9893  lr 2.1e-02  (65 s)
+  época  17/30  pérdida 0.0315  val 0.2446  F1 val 0.9551  AUC val 0.9923  lr 1.0e-02  (64 s)
+  época  18/30  pérdida 0.0246  val 0.2460  F1 val 0.9585  AUC val 0.9910  lr 1.0e-02  (64 s)
+  época  19/30  pérdida 0.0284  val 0.2621  F1 val 0.9576  AUC val 0.9916  lr 1.0e-02  (65 s)
+  época  20/30  pérdida 0.0212  val 0.2619  F1 val 0.9594  AUC val 0.9924  lr 1.0e-02  (64 s)
+
+--- ensayo #38   lr=0.020   optimizador=sgd   dropout_cabeza=0.171   dropout_mecanismo=7.73e-03   batch_size=16   weight_decay=1.13e-08
+  época   1/30  pérdida 0.3601  val 0.2427  F1 val 0.8940  AUC val 0.9818  lr 2.0e-02  (65 s)
+  época   2/30  pérdida 0.2767  val 0.1562  F1 val 0.9361  AUC val 0.9860  lr 2.0e-02  (64 s)
+  época   3/30  pérdida 0.2239  val 0.1281  F1 val 0.9470  AUC val 0.9899  lr 2.0e-02  (65 s)
+  época   4/30  pérdida 0.1915  val 0.1280  F1 val 0.9534  AUC val 0.9909  lr 2.0e-02  (65 s)
+  época   5/30  pérdida 0.1743  val 0.1663  F1 val 0.9417  AUC val 0.9871  lr 2.0e-02  (65 s)
+  época   6/30  pérdida 0.1646  val 0.2400  F1 val 0.9340  AUC val 0.9892  lr 2.0e-02  (66 s)
+  época   7/30  pérdida 0.1498  val 0.1600  F1 val 0.9526  AUC val 0.9894  lr 2.0e-02  (65 s)
+  época   8/30  pérdida 0.1263  val 0.2034  F1 val 0.9422  AUC val 0.9878  lr 2.0e-02  (65 s)
+  época   9/30  pérdida 0.1128  val 0.1664  F1 val 0.9544  AUC val 0.9901  lr 2.0e-02  (65 s)
+  época  10/30  pérdida 0.0953  val 0.1790  F1 val 0.9565  AUC val 0.9894  lr 2.0e-02  (68 s)
+  época  11/30  pérdida 0.0880  val 0.2012  F1 val 0.9504  AUC val 0.9892  lr 2.0e-02  (65 s)
+  época  12/30  pérdida 0.0835  val 0.1863  F1 val 0.9591  AUC val 0.9894  lr 2.0e-02  (65 s)
+  época  13/30  pérdida 0.0567  val 0.2581  F1 val 0.9442  AUC val 0.9873  lr 2.0e-02  (65 s)
+  época  14/30  pérdida 0.0552  val 0.2791  F1 val 0.9530  AUC val 0.9878  lr 2.0e-02  (65 s)
+  época  15/30  pérdida 0.0550  val 0.2072  F1 val 0.9570  AUC val 0.9884  lr 2.0e-02  (67 s)
+  época  16/30  pérdida 0.0527  val 0.2783  F1 val 0.9503  AUC val 0.9833  lr 2.0e-02  (66 s)
+  época  17/30  pérdida 0.0406  val 0.3497  F1 val 0.9503  AUC val 0.9862  lr 2.0e-02  (66 s)
+  época  18/30  pérdida 0.0453  val 0.3166  F1 val 0.9474  AUC val 0.9888  lr 2.0e-02  (65 s)
+  época  19/30  pérdida 0.0296  val 0.2573  F1 val 0.9655  AUC val 0.9894  lr 9.9e-03  (66 s)
+  época  20/30  pérdida 0.0195  val 0.2457  F1 val 0.9644  AUC val 0.9893  lr 9.9e-03  (66 s)
+  época  21/30  pérdida 0.0160  val 0.2671  F1 val 0.9567  AUC val 0.9884  lr 9.9e-03  (66 s)
+  época  22/30  pérdida 0.0119  val 0.2822  F1 val 0.9526  AUC val 0.9874  lr 9.9e-03  (65 s)
+  época  23/30  pérdida 0.0148  val 0.3700  F1 val 0.9510  AUC val 0.9878  lr 9.9e-03  (65 s)
+  época  24/30  pérdida 0.0190  val 0.3213  F1 val 0.9532  AUC val 0.9885  lr 9.9e-03  (66 s)
+  época  25/30  pérdida 0.0149  val 0.2975  F1 val 0.9588  AUC val 0.9896  lr 9.9e-03  (65 s)
+  época  26/30  pérdida 0.0105  val 0.3166  F1 val 0.9559  AUC val 0.9893  lr 4.9e-03  (65 s)
+  época  27/30  pérdida 0.0070  val 0.2961  F1 val 0.9548  AUC val 0.9894  lr 4.9e-03  (66 s)
+  época  28/30  pérdida 0.0098  val 0.2871  F1 val 0.9585  AUC val 0.9889  lr 4.9e-03  (65 s)
+  época  29/30  pérdida 0.0064  val 0.2745  F1 val 0.9589  AUC val 0.9891  lr 4.9e-03  (65 s)
+
+--- ensayo #39   lr=0.025   optimizador=adamw   dropout_cabeza=0.187   dropout_mecanismo=1.98e-04   batch_size=16   weight_decay_adamw=0.090
+  época   1/30  pérdida 1.0714  val 0.6920  F1 val 0.0000  AUC val 0.5000  lr 2.5e-02  (65 s)
+  época   2/30  pérdida 0.7366  val 0.6932  F1 val 0.6394  AUC val 0.5000  lr 2.5e-02  (65 s)
+  época   3/30  pérdida 0.7364  val 0.7012  F1 val 0.6394  AUC val 0.5000  lr 2.5e-02  (65 s)
+  época   4/30  pérdida 0.7368  val 0.6941  F1 val 0.6394  AUC val 0.5000  lr 2.5e-02  (67 s)
+  época   5/30  pérdida 0.7345  val 0.6916  F1 val 0.0000  AUC val 0.5000  lr 2.5e-02  (66 s)
+  época   6/30  pérdida 0.7360  val 0.6920  F1 val 0.0000  AUC val 0.5000  lr 2.5e-02  (67 s)
+  época   7/30  pérdida 0.7363  val 0.6936  F1 val 0.6394  AUC val 0.5000  lr 2.5e-02  (66 s)
+  época   8/30  pérdida 2.1939  val 0.6935  F1 val 0.6394  AUC val 0.4992  lr 2.5e-02  (65 s)
+  época   9/30  pérdida 0.8078  val 0.6961  F1 val 0.6394  AUC val 0.5008  lr 1.2e-02  (65 s)
+
+=== tanda terminada en 97.0 min ===
+  #35   PRUNED    F1 0.9455  épocas 10  lr=0.079  optimizador=sgd  dropout_cabeza=0.133  dropout_mecanismo=0.097  batch_size=32  weight_decay=2.73e-08
+  #36   COMPLETE  F1 0.9647  épocas 20  lr=0.053  optimizador=sgd  dropout_cabeza=0.172  dropout_mecanismo=0.030  batch_size=16  weight_decay=1.11e-08
+  #37   COMPLETE  F1 0.9629  épocas 20  lr=0.041  optimizador=sgd  dropout_cabeza=0.173  dropout_mecanismo=0.018  batch_size=16  weight_decay=1.05e-08
+  #38   COMPLETE  F1 0.9655  épocas 29  lr=0.020  optimizador=sgd  dropout_cabeza=0.171  dropout_mecanismo=7.73e-03  batch_size=16  weight_decay=1.13e-08
+  #39   PRUNED    F1 0.6394  épocas 9   lr=0.025  optimizador=adamw  dropout_cabeza=0.187  dropout_mecanismo=1.98e-04  batch_size=16  weight_decay_adamw=0.090
+
+  estudio: 39 de 60 ensayos   COMPLETE 11   PRUNED 28   RUNNING 1
+  mejor hasta ahora: #0  F1 val 0.9657  (precisión 0.9537  recall 0.9781  AUC 0.9911)  época 27  C_mec 130
+    lr=4.43e-03  optimizador=adam  dropout_cabeza=0.106  dropout_mecanismo=0.226  batch_size=64  weight_decay=8.26e-07

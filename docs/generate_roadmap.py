@@ -625,7 +625,7 @@ def main():
          "eso vale más que la velocidad que no se tiene.", VERDE)
 
     paso(doc, "3.2", "Búsqueda de hiperparámetros por variante",
-         estado="EN CURSO · conv_f1: 5 de 60 ensayos")
+         estado="EN CURSO · conv completo (60 de 60) · attention y recurrence pendientes")
     bullet(doc, "scripts/04_search.py corre una tanda por invocación y es reanudable: "
                 "python scripts/04_search.py --variante conv --ensayos 5. Verificado "
                 "que continúa entre tandas sin repetir puntos, que protege el "
@@ -641,8 +641,15 @@ def main():
          "validación 0,9657 (ensayo #0: Adam, lr 4,43e-3, lote 64; precisión 0,954, "
          "recall 0,978, AUC 0,991). Los cuatro que aprendieron quedan entre 0,959 y "
          "0,966; los tres optimizadores funcionan. Uno divergió (Adam, lr 0,086) y "
-         "marcó el piso de F1 del conjunto: 0,639, el de decir planeta a todo. Van "
-         "5 de 60 ensayos. Detalle en CONTEXTO.md §5.15.", VERDE)
+         "marcó el piso de F1 del conjunto: 0,639, el de decir planeta a todo. "
+         "Detalle en CONTEXTO.md §5.15.", VERDE)
+    nota(doc, "CONV_F1 COMPLETO — 15-SEP-2026",
+         "60 ensayos en 13 tandas, 20,6 h de cómputo: 19 completos y 41 podados. Mejor "
+         "F1 de validación 0,9657 (#0: Adam, lr 4,43e-3, lote 64), pero los cuatro "
+         "mejores quedan dentro de un error de diferencia. SGD con lr alto y lote 16 "
+         "domina la fase guiada; Adam y AdamW divergen con lr ≥ 0,024. Pendiente: "
+         "elegir la configuración de conv, revisar el podador y buscar attention y "
+         "recurrence. Detalle en CONTEXTO.md §5.15.", VERDE)
     nota(doc, "TANDA 1 DE CONV — 11-SEP-2026",
          "5 pruebas completas, sin fallos y sin poda (el podador necesita 5 "
          "completas como referencia). AUC de validación entre 0,983 y 0,992; la "

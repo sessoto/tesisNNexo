@@ -1,0 +1,121 @@
+estudio 'conv' en sqlite:///C:/Users/p_373/OneDrive/Escritorio/Projectos Mati/NewWorlds/tesisNNexo/sweeps/study.db
+  pruebas previas: 0   esta tanda: 5   semilla del muestreador: 0
+
+--- prueba #0   lr=4.43e-04   dropout_cabeza=0.179   dropout_mecanismo=0.211   weight_decay=5.30e-06   batch_size=32
+  época   1/20  pérdida 0.3246  val 0.1984  AUC val 0.9781  lr 4.4e-04  (95 s)
+  época   2/20  pérdida 0.2309  val 0.3553  AUC val 0.9621  lr 4.4e-04  (103 s)
+  época   3/20  pérdida 0.1997  val 0.2489  AUC val 0.9784  lr 4.4e-04  (96 s)
+  época   4/20  pérdida 0.1734  val 0.2093  AUC val 0.9869  lr 4.4e-04  (102 s)
+  época   5/20  pérdida 0.1670  val 0.1784  AUC val 0.9813  lr 4.4e-04  (85 s)
+  época   6/20  pérdida 0.1670  val 0.1567  AUC val 0.9846  lr 4.4e-04  (114 s)
+  época   7/20  pérdida 0.1370  val 0.2033  AUC val 0.9871  lr 4.4e-04  (117 s)
+  época   8/20  pérdida 0.1195  val 0.1266  AUC val 0.9888  lr 4.4e-04  (122 s)
+  época   9/20  pérdida 0.1076  val 0.1457  AUC val 0.9915  lr 4.4e-04  (142 s)
+  época  10/20  pérdida 0.1005  val 0.1369  AUC val 0.9884  lr 4.4e-04  (164 s)
+  época  11/20  pérdida 0.0906  val 0.1446  AUC val 0.9886  lr 4.4e-04  (149 s)
+  época  12/20  pérdida 0.0803  val 0.1582  AUC val 0.9883  lr 4.4e-04  (147 s)
+  época  13/20  pérdida 0.0772  val 0.1834  AUC val 0.9872  lr 4.4e-04  (176 s)
+  época  14/20  pérdida 0.0691  val 0.1801  AUC val 0.9878  lr 4.4e-04  (176 s)
+  época  15/20  pérdida 0.0734  val 0.1757  AUC val 0.9863  lr 4.4e-04  (174 s)
+  época  16/20  pérdida 0.0399  val 0.2112  AUC val 0.9887  lr 2.2e-04  (177 s)
+  época  17/20  pérdida 0.0330  val 0.2003  AUC val 0.9880  lr 2.2e-04  (176 s)
+  época  18/20  pérdida 0.0328  val 0.1720  AUC val 0.9883  lr 2.2e-04  (161 s)
+  época  19/20  pérdida 0.0297  val 0.2181  AUC val 0.9887  lr 2.2e-04  (158 s)
+
+--- prueba #1   lr=4.73e-03   dropout_cabeza=0.241   dropout_mecanismo=0.134   weight_decay=9.09e-05   batch_size=64
+  época   1/20  pérdida 0.4603  val 0.6647  AUC val 0.9197  lr 4.7e-03  (144 s)
+  época   2/20  pérdida 0.2814  val 0.2736  AUC val 0.9820  lr 4.7e-03  (145 s)
+  época   3/20  pérdida 0.2353  val 0.4072  AUC val 0.9683  lr 4.7e-03  (153 s)
+  época   4/20  pérdida 0.2204  val 0.1707  AUC val 0.9868  lr 4.7e-03  (153 s)
+  época   5/20  pérdida 0.2104  val 0.1983  AUC val 0.9852  lr 4.7e-03  (152 s)
+  época   6/20  pérdida 0.1843  val 0.1486  AUC val 0.9899  lr 4.7e-03  (152 s)
+  época   7/20  pérdida 0.1812  val 0.1494  AUC val 0.9880  lr 4.7e-03  (148 s)
+  época   8/20  pérdida 0.1740  val 0.1466  AUC val 0.9863  lr 4.7e-03  (151 s)
+  época   9/20  pérdida 0.1675  val 0.1717  AUC val 0.9857  lr 4.7e-03  (150 s)
+  época  10/20  pérdida 0.1703  val 0.2118  AUC val 0.9816  lr 4.7e-03  (155 s)
+  época  11/20  pérdida 0.1731  val 0.1689  AUC val 0.9882  lr 4.7e-03  (155 s)
+  época  12/20  pérdida 0.1568  val 0.1586  AUC val 0.9877  lr 4.7e-03  (155 s)
+  época  13/20  pérdida 0.1430  val 0.1332  AUC val 0.9899  lr 2.4e-03  (151 s)
+  época  14/20  pérdida 0.1204  val 0.2486  AUC val 0.9875  lr 2.4e-03  (147 s)
+  época  15/20  pérdida 0.1261  val 0.1433  AUC val 0.9868  lr 2.4e-03  (151 s)
+  época  16/20  pérdida 0.1141  val 0.1875  AUC val 0.9888  lr 2.4e-03  (152 s)
+  época  17/20  pérdida 0.1122  val 0.1584  AUC val 0.9857  lr 2.4e-03  (153 s)
+  época  18/20  pérdida 0.1199  val 0.1585  AUC val 0.9854  lr 2.4e-03  (154 s)
+  época  19/20  pérdida 0.0949  val 0.1338  AUC val 0.9899  lr 1.2e-03  (151 s)
+  época  20/20  pérdida 0.0779  val 0.1231  AUC val 0.9900  lr 1.2e-03  (151 s)
+
+--- prueba #2   lr=1.63e-05   dropout_cabeza=0.022   dropout_mecanismo=7.08e-03   weight_decay=1.46e-04   batch_size=64
+  época   1/20  pérdida 0.5971  val 0.4453  AUC val 0.9386  lr 1.6e-05  (148 s)
+  época   2/20  pérdida 0.3748  val 0.3000  AUC val 0.9618  lr 1.6e-05  (151 s)
+  época   3/20  pérdida 0.2886  val 0.2611  AUC val 0.9668  lr 1.6e-05  (136 s)
+  época   4/20  pérdida 0.2480  val 0.2249  AUC val 0.9724  lr 1.6e-05  (135 s)
+  época   5/20  pérdida 0.2245  val 0.2086  AUC val 0.9761  lr 1.6e-05  (149 s)
+  época   6/20  pérdida 0.2084  val 0.1995  AUC val 0.9775  lr 1.6e-05  (148 s)
+  época   7/20  pérdida 0.1963  val 0.1903  AUC val 0.9787  lr 1.6e-05  (150 s)
+  época   8/20  pérdida 0.1852  val 0.1842  AUC val 0.9797  lr 1.6e-05  (146 s)
+  época   9/20  pérdida 0.1813  val 0.1843  AUC val 0.9802  lr 1.6e-05  (146 s)
+  época  10/20  pérdida 0.1738  val 0.1797  AUC val 0.9813  lr 1.6e-05  (151 s)
+  época  11/20  pérdida 0.1678  val 0.2077  AUC val 0.9793  lr 1.6e-05  (150 s)
+  época  12/20  pérdida 0.1623  val 0.1809  AUC val 0.9816  lr 1.6e-05  (153 s)
+  época  13/20  pérdida 0.1520  val 0.1732  AUC val 0.9819  lr 1.6e-05  (149 s)
+  época  14/20  pérdida 0.1453  val 0.1800  AUC val 0.9821  lr 1.6e-05  (148 s)
+  época  15/20  pérdida 0.1416  val 0.1741  AUC val 0.9820  lr 1.6e-05  (135 s)
+  época  16/20  pérdida 0.1373  val 0.1713  AUC val 0.9818  lr 1.6e-05  (156 s)
+  época  17/20  pérdida 0.1337  val 0.1778  AUC val 0.9823  lr 1.6e-05  (157 s)
+  época  18/20  pérdida 0.1275  val 0.1730  AUC val 0.9822  lr 1.6e-05  (146 s)
+  época  19/20  pérdida 0.1175  val 0.1695  AUC val 0.9819  lr 1.6e-05  (153 s)
+  época  20/20  pérdida 0.1133  val 0.1884  AUC val 0.9830  lr 1.6e-05  (154 s)
+
+--- prueba #3   lr=2.50e-03   dropout_cabeza=0.115   dropout_mecanismo=0.273   weight_decay=3.90e-08   batch_size=64
+  época   1/20  pérdida 0.4166  val 0.7055  AUC val 0.9706  lr 2.5e-03  (154 s)
+  época   2/20  pérdida 0.2570  val 0.5787  AUC val 0.9597  lr 2.5e-03  (159 s)
+  época   3/20  pérdida 0.2219  val 0.2795  AUC val 0.9730  lr 2.5e-03  (145 s)
+  época   4/20  pérdida 0.1987  val 0.2539  AUC val 0.9866  lr 2.5e-03  (149 s)
+  época   5/20  pérdida 0.1945  val 0.2212  AUC val 0.9783  lr 2.5e-03  (154 s)
+  época   6/20  pérdida 0.1880  val 0.1560  AUC val 0.9847  lr 2.5e-03  (147 s)
+  época   7/20  pérdida 0.1791  val 0.1581  AUC val 0.9870  lr 2.5e-03  (146 s)
+  época   8/20  pérdida 0.1752  val 0.1612  AUC val 0.9882  lr 2.5e-03  (148 s)
+  época   9/20  pérdida 0.1601  val 0.2305  AUC val 0.9890  lr 2.5e-03  (151 s)
+  época  10/20  pérdida 0.1598  val 0.1718  AUC val 0.9871  lr 2.5e-03  (153 s)
+  época  11/20  pérdida 0.1652  val 0.1599  AUC val 0.9874  lr 2.5e-03  (153 s)
+  época  12/20  pérdida 0.1447  val 0.1386  AUC val 0.9890  lr 2.5e-03  (148 s)
+  época  13/20  pérdida 0.1364  val 0.2347  AUC val 0.9903  lr 2.5e-03  (144 s)
+  época  14/20  pérdida 0.1141  val 0.1477  AUC val 0.9881  lr 2.5e-03  (150 s)
+  época  15/20  pérdida 0.1304  val 0.1089  AUC val 0.9920  lr 2.5e-03  (153 s)
+  época  16/20  pérdida 0.1206  val 0.1705  AUC val 0.9835  lr 2.5e-03  (156 s)
+  época  17/20  pérdida 0.1072  val 0.1245  AUC val 0.9922  lr 2.5e-03  (150 s)
+  época  18/20  pérdida 0.1127  val 0.1441  AUC val 0.9887  lr 2.5e-03  (154 s)
+  época  19/20  pérdida 0.1111  val 0.1961  AUC val 0.9907  lr 2.5e-03  (157 s)
+  época  20/20  pérdida 0.0919  val 0.2373  AUC val 0.9834  lr 2.5e-03  (157 s)
+
+--- prueba #4   lr=3.68e-04   dropout_cabeza=0.104   dropout_mecanismo=0.093   weight_decay=7.43e-05   batch_size=32
+  época   1/20  pérdida 0.3081  val 0.1838  AUC val 0.9801  lr 3.7e-04  (166 s)
+  época   2/20  pérdida 0.2139  val 0.2442  AUC val 0.9713  lr 3.7e-04  (153 s)
+  época   3/20  pérdida 0.1885  val 0.1957  AUC val 0.9842  lr 3.7e-04  (161 s)
+  época   4/20  pérdida 0.1625  val 0.2379  AUC val 0.9833  lr 3.7e-04  (159 s)
+  época   5/20  pérdida 0.1493  val 0.1579  AUC val 0.9847  lr 3.7e-04  (159 s)
+  época   6/20  pérdida 0.1417  val 0.1974  AUC val 0.9787  lr 3.7e-04  (158 s)
+  época   7/20  pérdida 0.1166  val 0.1532  AUC val 0.9888  lr 3.7e-04  (132 s)
+  época   8/20  pérdida 0.1070  val 0.1514  AUC val 0.9848  lr 3.7e-04  (142 s)
+  época   9/20  pérdida 0.0990  val 0.1478  AUC val 0.9898  lr 3.7e-04  (159 s)
+  época  10/20  pérdida 0.0741  val 0.1656  AUC val 0.9856  lr 3.7e-04  (155 s)
+  época  11/20  pérdida 0.0606  val 0.1786  AUC val 0.9823  lr 3.7e-04  (156 s)
+  época  12/20  pérdida 0.0569  val 0.1731  AUC val 0.9863  lr 3.7e-04  (154 s)
+  época  13/20  pérdida 0.0486  val 0.2143  AUC val 0.9816  lr 3.7e-04  (151 s)
+  época  14/20  pérdida 0.0525  val 0.2017  AUC val 0.9840  lr 3.7e-04  (153 s)
+  época  15/20  pérdida 0.0456  val 0.2071  AUC val 0.9844  lr 3.7e-04  (120 s)
+  época  16/20  pérdida 0.0277  val 0.2330  AUC val 0.9872  lr 1.8e-04  (98 s)
+  época  17/20  pérdida 0.0236  val 0.2923  AUC val 0.9821  lr 1.8e-04  (95 s)
+  época  18/20  pérdida 0.0234  val 0.1905  AUC val 0.9849  lr 1.8e-04  (94 s)
+  época  19/20  pérdida 0.0209  val 0.2391  AUC val 0.9858  lr 1.8e-04  (83 s)
+
+=== tanda terminada en 238.7 min ===
+  #0    COMPLETE  AUC 0.9915  épocas 19  lr=4.43e-04  dropout_cabeza=0.179  dropout_mecanismo=0.211  weight_decay=5.30e-06  batch_size=32
+  #1    COMPLETE  AUC 0.9900  épocas 20  lr=4.73e-03  dropout_cabeza=0.241  dropout_mecanismo=0.134  weight_decay=9.09e-05  batch_size=64
+  #2    COMPLETE  AUC 0.9830  épocas 20  lr=1.63e-05  dropout_cabeza=0.022  dropout_mecanismo=7.08e-03  weight_decay=1.46e-04  batch_size=64
+  #3    COMPLETE  AUC 0.9922  épocas 20  lr=2.50e-03  dropout_cabeza=0.115  dropout_mecanismo=0.273  weight_decay=3.90e-08  batch_size=64
+  #4    COMPLETE  AUC 0.9898  épocas 19  lr=3.68e-04  dropout_cabeza=0.104  dropout_mecanismo=0.093  weight_decay=7.43e-05  batch_size=32
+
+  estudio completo: 5 pruebas   COMPLETE 5
+  mejor hasta ahora: #3  AUC val 0.9922  época 17  C_mec 130
+    lr=2.50e-03  dropout_cabeza=0.115  dropout_mecanismo=0.273  weight_decay=3.90e-08  batch_size=64

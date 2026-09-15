@@ -1248,6 +1248,15 @@ maneja el espacio condicional; el script se niega a correr ensayos recortados
 contra el estudio real, registra el protocolo y detecta si cambia; y el estudio
 `conv` de `sweeps/study.db` quedó intacto con sus 5 ensayos.
 
+**Historia por época y registros** (15 de septiembre de 2026). Hasta la tanda 10
+del estudio `conv_f1`, el estudio solo guardaba el F1 de validación por época; las
+pérdidas, el AUC y el learning rate por época vivían únicamente en los registros de
+texto de cada tanda, en una carpeta temporal de la sesión. Esos registros se copiaron
+a `sweeps/registros/`, que se versiona (decidido el 15-sep-2026), y desde la tanda 11
+`train.py` guarda la historia completa de cada época en el propio ensayo
+(`user_attrs["historia"]`), también en los podados y los interrumpidos. El cambio no
+toca el entrenamiento ni lo que se mide.
+
 **Observación de la prueba.** Con 300 muestras, las primeras épocas dan F1 = 0
 mientras el AUC ya está en 0,67: el modelo aún no cruza el umbral 0,5 con ninguna
 muestra. A escala completa no ocurre (la primera época de §5.14 dio F1 0,901), pero
@@ -1289,6 +1298,54 @@ Lo que se observa, sin sacar conclusiones todavía:
   época a la siguiente, con el AUC estable en ~0,988).
 - Tiempos por época: 78 a 95 s. Pendiente saber si el equipo se usó en paralelo
   antes de tomarlos como la medición en limpio de §5.12.
+
+**Estudio `conv_f1` completo: 60 ensayos** (del 14 de septiembre a las 20:41 al 15
+a las 18:13; 20,6 h de cómputo en 13 tandas). 19 completos y 41 podados. Un reinicio
+del equipo a las 08:31 del 15 cortó el ensayo #34 en la época 4: quedó en el estudio
+como «en curso», no cuenta para el total y no afecta al muestreador. Registros de
+todas las tandas en `sweeps/registros/`.
+
+Los 10 mejores, métricas de validación en la época conservada (umbral 0,5):
+
+| # | Opt. | lr | Lote | Dropout cab. / mec. | F1 | Precisión | Recall | AUC | Época |
+|---|---|---|---|---|---:|---:|---:|---:|---|
+| **0** | Adam | 4,43e-3 | 64 | 0,106 / 0,226 | **0,9657** | 0,954 | **0,978** | 0,9911 | 27 de 30 |
+| 16 | SGD | 5,66e-2 | 16 | 0,202 / 0,074 | 0,9655 | 0,959 | 0,973 | 0,9888 | 24 de 30 |
+| 38 | SGD | 1,98e-2 | 16 | 0,171 / 0,008 | 0,9655 | 0,960 | 0,971 | 0,9894 | 19 de 29 |
+| 36 | SGD | 5,31e-2 | 16 | 0,172 / 0,030 | 0,9647 | **0,981** | 0,949 | 0,9908 | 10 de 20 |
+| 47 | Adam | 1,95e-3 | 16 | 0,150 / 0,121 | 0,9644 | 0,964 | 0,965 | 0,9908 | 18 de 28 |
+| 43 | SGD | 1,83e-2 | 16 | 0,168 / 0,046 | 0,9630 | 0,950 | 0,976 | 0,9896 | 25 de 30 |
+| 37 | SGD | 4,15e-2 | 16 | 0,173 / 0,018 | 0,9629 | 0,953 | 0,973 | **0,9927** | 10 de 20 |
+| 46 | SGD | 2,73e-2 | 16 | 0,196 / 0,130 | 0,9626 | 0,960 | 0,965 | 0,9922 | 14 de 24 |
+| 54 | Adam | 1,49e-3 | 16 | 0,135 / 0,154 | 0,9619 | 0,979 | 0,945 | 0,9920 | 14 de 24 |
+| 4 | AdamW | 1,20e-3 | 64 | 0,167 / 0,235 | 0,9617 | 0,960 | 0,963 | 0,9909 | 27 de 30 |
+
+Por optimizador (ensayos completos o podados):
+
+| Optimizador | Ensayos | Completos | Divergieron | Mejor F1 | Mediana de los completos |
+|---|---:|---:|---:|---:|---:|
+| SGD | 28 | 11 | 0 | 0,9655 | 0,9626 |
+| Adam | 22 | 6 | 4 | 0,9657 | 0,9615 |
+| AdamW | 10 | 1 | 5 | 0,9617 | 0,9617 |
+
+Lo que se observa, sin sacar conclusiones todavía:
+
+- **Meseta.** Los mejores cuatro quedan entre 0,9644 y 0,9657, y los diez mejores
+  entre 0,9617 y 0,9657. Con 1.164 muestras de validación cada error mueve el F1 en
+  ~0,0009: entre el #0 y el #38 hay menos de un error de diferencia. El ganador no
+  se distingue de sus seguidores más allá del ruido.
+- **El mejor salió de la fase al azar** (#0, tanda 1). La fase guiada (#30 a #60)
+  concentró los ensayos en SGD con lr entre 0,02 y 0,06 y lote 16, y en Adam con lr
+  bajo; su mejor fue 0,9655 (#38), sin superar al #0.
+- **Divergencia.** Los 9 ensayos que divergieron (4 Adam, 5 AdamW) tenían lr de 0,024
+  o más; SGD no divergió nunca. Todos marcaron el piso de F1, 0,639.
+- **Dos perfiles con el mismo F1**: el #0 encuentra más planetas (recall 0,978) y el
+  #36 y el #54 son más precisos (0,981 y 0,979) a costa del recall.
+- **Podador.** Cortó 41 de 60, casi siempre en las épocas 9 o 10. Compara contra la
+  mediana de los ensayos completos en la misma época, y los completos son los
+  mejores, así que la referencia es exigente; además reacciona a caídas de F1 de una
+  sola época (§5.15, ensayo #33).
+- **Tiempo por época** registrado en la historia de las tandas 11 a 13: mediana 78 s.
 
 ## 6. Los datos
 
@@ -1907,6 +1964,7 @@ tesisNNexo/
 ├── configs/{base,conv,attention,recurrence}.yaml
 ├── data/{raw,dv,folded}/
 ├── sweeps/study.db        exploración con Optuna
+├── sweeps/registros/      registro de texto de cada tanda (versionado)
 ├── runs/
 │   ├── index.csv          registro acumulado de todas las corridas
 │   ├── final/             modelos definitivos (SÍ versionados)
@@ -2007,6 +2065,9 @@ Actualizado al 11 de septiembre de 2026.
 - **Primera tanda del estudio `conv_f1`** (14-sep-2026): 5 ensayos completos en
   194,8 min, sin fallos. Mejor F1 de validación 0,9657 (ensayo #0, Adam, lr
   4,43e-3). Uno divergió y marcó el piso de F1 del conjunto, 0,639. Ver §5.15.
+- **Estudio `conv_f1` completo** (15-sep-2026): 60 ensayos, 19 completos y 41
+  podados, 20,6 h de cómputo. Mejor F1 de validación 0,9657 (#0, Adam); los cuatro
+  mejores empatan dentro del ruido. Ver §5.15.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -2057,9 +2118,13 @@ Actualizado al 11 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **Estudio `conv_f1`, 60 ensayos en tandas de 5**:
-  `python scripts/04_search.py --variante conv --ensayos 5`. Van 5 de 60; desde
-  la segunda tanda el podador ya puede cortar.
+- **Decidir la configuración de `conv` para el experimento final.** El mejor por
+  F1 es el #0, pero los cuatro primeros empatan dentro del ruido (§5.15).
+- **Decidir si se ajusta el podador antes de `attention` y `recurrence`.** Si
+  cambia, el protocolo deja de ser idéntico entre variantes y habría que repetir la
+  búsqueda de `conv` con el podador nuevo (§5.4).
+- **Búsqueda de `attention` y `recurrence`**, 60 ensayos cada una:
+  `python scripts/04_search.py --variante attention --ensayos 5`.
 - **Medir en limpio el tiempo por época**, sin otro uso del equipo (§5.12).
 - **Verificar el vínculo TCE de los 88 KOIs de entregas anteriores a DR25**,
   comparando períodos contra el DVT; requiere el disco D: (§6.9).

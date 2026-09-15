@@ -1,0 +1,22 @@
+estudio 'conv_f1' en sqlite:///C:/Users/p_373/OneDrive/Escritorio/Projectos Mati/NewWorlds/tesisNNexo/sweeps/study.db
+  ensayos hechos: 59 de 60   esta tanda: 1   fase: guiada por el historial (los primeros 30 son al azar)   semilla del muestreador: 60
+  métrica: f1 de validación   ronda 1   épocas por ensayo: 30
+
+--- ensayo #60   lr=5.24e-03   optimizador=adam   dropout_cabeza=0.141   dropout_mecanismo=0.169   batch_size=64   weight_decay=4.70e-07
+  época   1/30  pérdida 0.5642  val 2.7297  F1 val 0.6634  AUC val 0.9398  lr 5.2e-03  (89 s)
+  época   2/30  pérdida 0.2906  val 0.4176  F1 val 0.8676  AUC val 0.9725  lr 5.2e-03  (76 s)
+  época   3/30  pérdida 0.2504  val 0.1949  F1 val 0.9262  AUC val 0.9788  lr 5.2e-03  (77 s)
+  época   4/30  pérdida 0.2417  val 0.3388  F1 val 0.8750  AUC val 0.9690  lr 5.2e-03  (84 s)
+  época   5/30  pérdida 0.2447  val 0.1655  F1 val 0.9296  AUC val 0.9874  lr 5.2e-03  (76 s)
+  época   6/30  pérdida 0.2098  val 0.2553  F1 val 0.8629  AUC val 0.9754  lr 5.2e-03  (75 s)
+  época   7/30  pérdida 0.1929  val 0.1436  F1 val 0.9490  AUC val 0.9884  lr 5.2e-03  (75 s)
+  época   8/30  pérdida 0.1861  val 0.1683  F1 val 0.9371  AUC val 0.9815  lr 5.2e-03  (75 s)
+  época   9/30  pérdida 0.1851  val 0.3474  F1 val 0.8721  AUC val 0.9888  lr 5.2e-03  (75 s)
+  época  10/30  pérdida 0.1614  val 0.1583  F1 val 0.9390  AUC val 0.9872  lr 5.2e-03  (75 s)
+
+=== tanda terminada en 13.7 min ===
+  #60   PRUNED    F1 0.9390  épocas 10  lr=5.24e-03  optimizador=adam  dropout_cabeza=0.141  dropout_mecanismo=0.169  batch_size=64  weight_decay=4.70e-07
+
+  estudio: 60 de 60 ensayos   COMPLETE 19   PRUNED 41   RUNNING 1
+  mejor hasta ahora: #0  F1 val 0.9657  (precisión 0.9537  recall 0.9781  AUC 0.9911)  época 27  C_mec 130
+    lr=4.43e-03  optimizador=adam  dropout_cabeza=0.106  dropout_mecanismo=0.226  batch_size=64  weight_decay=8.26e-07

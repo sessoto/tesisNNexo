@@ -381,6 +381,9 @@ def entrenar(config: dict, semilla: int, *, ronda: int | None = None, final: boo
             sin_mejora += 1
 
         if trial is not None:
+            # La historia completa queda en el estudio época a época, también para
+            # los ensayos que el podador corta y los que se interrumpen.
+            trial.set_user_attr("historia", historia)
             trial.report(valor, epoca)
             if trial.should_prune():
                 import optuna
