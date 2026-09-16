@@ -78,9 +78,10 @@ busqueda:               # §5.12, §5.15
   ensayos: 60           # por variante, idéntico en las tres
   aleatorios: 30        # ensayos al azar antes de que TPE se guíe por el historial
   multivariado: true    # TPE aprende las combinaciones de hiperparámetros, no cada una por separado
-  pruner:
-    n_startup_trials: 5
-    n_warmup_steps: 8
+  pruner:               # mediana con paciencia (§5.17)
+    n_startup_trials: 5 # completos necesarios antes de empezar a podar
+    n_warmup_steps: 8   # no poda antes de esta época
+    paciencia: 3        # y solo si el ensayo lleva 3 épocas sin mejorar
   # Espacio común a las tres, con rangos idénticos. El learning rate y el weight
   # decay se declaran en cada variante, porque su escala depende del optimizador
   # que le corresponde (§5.16); el resto es igual para todas.

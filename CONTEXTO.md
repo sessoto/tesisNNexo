@@ -1343,8 +1343,12 @@ Lo que se observa, sin sacar conclusiones todavía:
   #36 y el #54 son más precisos (0,981 y 0,979) a costa del recall.
 - **Podador.** Cortó 41 de 60, casi siempre en las épocas 9 o 10. Compara contra la
   mediana de los ensayos completos en la misma época, y los completos son los
-  mejores, así que la referencia es exigente; además reacciona a caídas de F1 de una
-  sola época (§5.15, ensayo #33).
+  mejores, así que la referencia es exigente. **Cómo poda exactamente**, verificado
+  en el código de Optuna 4.8.0: compara el **mejor F1 que lleva el ensayo** contra la
+  **mediana del F1 que los ensayos completos tuvieron en esa misma época**. El ensayo
+  no se corta por una caída suya de una época; lo que sí es ruidoso es la referencia,
+  que es el valor de una sola época de cada completo. Simulado sobre los 60 ensayos,
+  la regla reproduce los 41 cortes reales.
 - **Tiempo por época** registrado en la historia de las tandas 11 a 13: mediana 78 s.
 
 ### 5.16 Optimizador fijo por variante y rangos por optimizador — DECIDIDO
@@ -1402,6 +1406,54 @@ referencia del protocolo anterior.
 
 **No se cambió** el podador ni se agregó aumento de datos; ambos siguen abiertos en
 §8.
+
+### 5.17 El podador: mediana con paciencia — DECIDIDO
+
+Decidido el 16 de septiembre de 2026, después de medir cómo podó el estudio
+`conv_f1`: cortó 41 de 60 ensayos.
+
+**Cómo poda `MedianPruner`, verificado en el código de Optuna 4.8.0.** En cada
+época compara **el mejor F1 que lleva el ensayo** contra **la mediana del F1 que
+los ensayos completos tuvieron en esa misma época**, y corta si el ensayo queda
+por debajo. No corta por una caída propia de una época; lo ruidoso es la
+referencia, que es el valor de una sola época de cada completo. Además, la
+referencia sube con el tiempo, porque los completos son los sobrevivientes.
+
+**Simulación sobre los 41 ensayos podados.** La regla reproduce los 41 cortes
+reales, así que la simulación es fiable. Las horas extra son un tope: suponen que
+todos los sobrevivientes corren las 30 épocas.
+
+| Política | Seguiría podando | Sobrevivirían | Costo extra |
+|---|---:|---:|---:|
+| Mediana, warmup 8 (la usada) | 41 | 0 | — |
+| **Mediana + paciencia 3** | **16** | **25** | **hasta +12,7 h** |
+| Percentil 25, warmup 8 | 16 | 25 | hasta +12,5 h |
+| Mediana + paciencia 5 | 5 | 36 | hasta +17,9 h |
+| Mediana, warmup 15 | 4 | 37 | hasta +18,8 h |
+
+**Qué se perdió con la política anterior.** De los 41 podados, 12 llevaban 0,945 o
+más al ser cortados, y tres de ellos todavía mejoraban: el #18 (AdamW, 0,9570 en
+la época 17), el #51 (Adam, 0,9525) y el #35 (SGD, 0,9484). El mejor del estudio
+fue 0,9657, así que el podado más alto quedó unos 10 errores por debajo; no hay
+evidencia de que se haya perdido un ganador, pero tampoco puede descartarse.
+
+**Lo decidido: mediana envuelta en `PatientPruner` con paciencia 3.** El podador de
+mediana solo actúa si, además, el ensayo lleva 3 épocas sin mejorar su propio F1.
+Verificado con ensayos sintéticos:
+
+| Ensayo sintético | Mediana sola | Mediana + paciencia 3 |
+|---|---:|---:|
+| Bajo la mediana pero mejorando | cortado en la época 9 | corre las 20 |
+| Bajo la mediana y estancado | cortado en la época 9 | cortado en la 13 |
+| Sobre la mediana | corre las 20 | corre las 20 |
+
+**Por qué ahora.** Con el optimizador fijo por variante (§5.16) desaparecen los
+ensayos que divergían, de modo que la mediana de referencia sube y el podador se
+vuelve más estricto, no menos. El ajuste entra antes de la primera búsqueda con el
+protocolo nuevo, así que las tres variantes corren con el mismo podador.
+
+**Alternativa descartada:** bajar el umbral al percentil 25. Ahorra lo mismo, pero
+sigue cortando ensayos que están mejorando, que es justo lo que se quería evitar.
 
 ## 6. Los datos
 
@@ -2127,6 +2179,8 @@ Actualizado al 11 de septiembre de 2026.
 - **Protocolo de búsqueda revisado** (16-sep-2026): optimizador fijo por variante,
   rangos de learning rate y weight decay según el optimizador, y dropout de la
   cabeza hasta 0,4. Configuraciones verificadas. Ver §5.16.
+- **Podador ajustado** (16-sep-2026): mediana envuelta en paciencia 3, verificado
+  con ensayos sintéticos. Ver §5.17.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -2182,9 +2236,7 @@ Actualizado al 11 de septiembre de 2026.
   `conv_f1_v2`. Después, `attention` y `recurrence`, 60 ensayos cada una.
 - **Decidir la configuración de cada variante para el experimento final**, con las
   búsquedas nuevas terminadas.
-- **Decidir si se ajusta el podador.** Corta contra la mediana de los ensayos
-  completos y reacciona a caídas de F1 de una sola época (§5.15). Si cambia, hay que
-  rehacer las búsquedas ya corridas.
+
 - **Decidir si se agrega aumento de datos** (ruido gaussiano y desplazamiento
   circular, como NewWorlds) como regularización. Cambiaría el preprocesamiento de
   las tres variantes.

@@ -20,7 +20,9 @@ Lo que implementa, de §5.12 y §5.15:
   - TPE multivariado: los primeros `busqueda.aleatorios` ensayos son al azar y
     después aprende las combinaciones de hiperparámetros, no cada uno por
     separado. Con `group=True` además maneja el espacio condicional;
-  - MedianPruner(n_startup_trials=5, n_warmup_steps=8), leído de base.yaml;
+  - podador de mediana con paciencia (§5.17), leído de base.yaml: compara el
+    mejor F1 del ensayo contra la mediana de los completos en esa época, y
+    solo poda si además el ensayo lleva `paciencia` épocas sin mejorar;
   - tope de `busqueda.ensayos` por variante: una tanda nunca lo supera. Cuentan
     los ensayos completos y los podados, no los fallidos;
   - el optimizador es fijo por variante (§5.16) y cada YAML declara el rango de
@@ -158,6 +160,15 @@ def verificar_protocolo(study: optuna.Study, actual: dict) -> None:
             "deliberado, crear un estudio nuevo.")
 
 
+def crear_podador(cfg: dict) -> optuna.pruners.BasePruner:
+    """Mediana sobre los ensayos completos, envuelta en paciencia: el ensayo solo
+    se corta si además lleva `paciencia` épocas sin mejorar su propio F1 (§5.17)."""
+    cfg = dict(cfg)
+    paciencia = cfg.pop("paciencia", None)
+    podador = optuna.pruners.MedianPruner(**cfg)
+    return optuna.pruners.PatientPruner(podador, patience=paciencia) if paciencia else podador
+
+
 def crear_muestreador(bus: dict, semilla: int) -> optuna.samplers.TPESampler:
     multi = bool(bus["multivariado"])
     return optuna.samplers.TPESampler(seed=semilla, n_startup_trials=bus["aleatorios"],
@@ -175,7 +186,7 @@ def abrir_estudio(config: dict, variante: str, almacenamiento: str) -> tuple[opt
     study = optuna.create_study(
         study_name=nombre, storage=almacenamiento, load_if_exists=True,
         direction="maximize", sampler=crear_muestreador(bus, previas),
-        pruner=optuna.pruners.MedianPruner(**bus["pruner"]))
+        pruner=crear_podador(bus["pruner"]))
     actual = protocolo(config)
     verificar_protocolo(study, actual)
     if previas == 0:
