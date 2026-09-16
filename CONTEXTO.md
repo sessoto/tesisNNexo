@@ -1437,8 +1437,14 @@ la época 17), el #51 (Adam, 0,9525) y el #35 (SGD, 0,9484). El mejor del estudi
 fue 0,9657, así que el podado más alto quedó unos 10 errores por debajo; no hay
 evidencia de que se haya perdido un ganador, pero tampoco puede descartarse.
 
-**Lo decidido: mediana envuelta en `PatientPruner` con paciencia 3.** El podador de
-mediana solo actúa si, además, el ensayo lleva 3 épocas sin mejorar su propio F1.
+**Lo decidido: mediana envuelta en `PatientPruner` con paciencia 3, y 10 ensayos
+completos de arranque.** El podador de mediana solo actúa si, además, el ensayo lleva
+3 épocas sin mejorar su propio F1. Y no actúa hasta tener **10 ensayos completos** de
+referencia, en vez de los 5 de antes: la mediana se calcula sobre el doble de curvas
+y deja de depender de que los primeros ensayos sean representativos. En `conv_f1`,
+entre los 5 primeros completos estaba el #2, que había divergido con F1 0,639, y
+hundía la referencia. Cuesta unas +1,8 h por variante, porque unos 5 ensayos más
+corren completos antes de que el podador entre.
 Verificado con ensayos sintéticos:
 
 | Ensayo sintético | Mediana sola | Mediana + paciencia 3 |

@@ -779,7 +779,7 @@ def main():
     txt(doc, "Resuelto el 14 de septiembre de 2026: 60 ensayos por variante, 30 al azar "
              "y 30 guiados.", italic=True)
     txt(doc, "Resuelto el 16 de septiembre de 2026: el podador de mediana se envuelve "
-             "en paciencia 3, de modo que solo corta si el ensayo ademas lleva 3 epocas "
+             "en paciencia 3 y arranca con 10 ensayos completos de referencia, de modo que solo corta si el ensayo ademas lleva 3 epocas "
              "sin mejorar. Simulado sobre los 41 podados: sobrevivirian 25, con un costo "
              "de hasta +12,7 h por variante.", italic=True)
     check(doc, "Si se agrega aumento de datos como regularizacion: ruido gaussiano y "
