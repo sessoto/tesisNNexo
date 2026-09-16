@@ -778,6 +778,10 @@ def main():
              "muestreador se guíe por el historial.", italic=True)
     txt(doc, "Resuelto el 14 de septiembre de 2026: 60 ensayos por variante, 30 al azar "
              "y 30 guiados.", italic=True)
+    check(doc, "Si se ajusta el podador, que corta contra la mediana de los ensayos "
+               "completos y reacciona a caidas de F1 de una sola epoca.")
+    check(doc, "Si se agrega aumento de datos como regularizacion: ruido gaussiano y "
+               "desplazamiento circular, como en NewWorlds.")
     check(doc, "Si se usa ensemble. Hernàndez-Carnerero promedia 10 modelos por "
                "configuración; hacerlo multiplicaría el costo por diez.")
     txt(doc, "Resuelto el 10 de septiembre de 2026: el esquema de partición es "

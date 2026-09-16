@@ -1347,6 +1347,62 @@ Lo que se observa, sin sacar conclusiones todavía:
   sola época (§5.15, ensayo #33).
 - **Tiempo por época** registrado en la historia de las tandas 11 a 13: mediana 78 s.
 
+### 5.16 Optimizador fijo por variante y rangos por optimizador — DECIDIDO
+
+Decidido el 16 de septiembre de 2026, a partir de lo medido en el estudio
+`conv_f1` (§5.15). El disparador fue el sobreajuste visible en casi todos los
+ensayos y la sospecha de que la búsqueda gastaba ensayos en combinaciones malas.
+
+**Lo medido sobre los 60 ensayos de `conv_f1`:**
+
+- **La L2 ya estaba en la búsqueda y Optuna la rechazó.** El `weight_decay`
+  elegido por los 19 completos tiene mediana 9,6·10⁻⁸ y correlaciona **−0,25** con
+  el F1; los 3 completos con más de 10⁻⁵ tienen F1 mediano 0,9594 contra 0,9626 de
+  los 15 con menos. En ese rango, más L2 no ayuda.
+- **El sobreajuste es real pero tardío.** En los completos la pérdida de
+  validación termina 1,84 veces sobre su mínimo (mediana) y en la época conservada
+  ya vale 2,13 veces la de entrenamiento. No contamina la métrica: el early
+  stopping conserva la época de mejor F1.
+- **El dropout de la cabeza sí tiene señal:** correlaciona **+0,50** con el F1
+  entre los completos, y los mejores lo eligieron entre 0,11 y 0,20, pegados al
+  tope del rango (0,25).
+- **Los ensayos perdidos fueron 9, 2,0 h de 20,6 (10%).** Todos eran Adam o AdamW
+  con lr ≥ 0,02, y **los 9 ensayos de Adam o AdamW con lr ≥ 0,02 divergieron**. SGD
+  no divergió nunca.
+- **Seleccionar la época por pérdida en vez de por F1 sería peor:** −0,0040 de F1
+  en promedio (peor caso −0,0121) y +0,0002 de AUC, es decir nada. Entre ensayos,
+  Spearman F1 contra pérdida es +0,22. Cada criterio elige otro ganador: F1 → #0,
+  AUC → #37, pérdida mínima → #36, brecha más chica → #15 (F1 0,9529). **La métrica
+  de selección sigue siendo F1** (§5.15).
+
+**Lo decidido:**
+
+1. **Optimizador fijo por variante:** `conv` con SGD, `recurrence` con Adam,
+   `attention` con AdamW. Cada variante usa el optimizador estándar de su familia,
+   y en `conv` es además el más estable de lo medido.
+2. **Rango de learning rate según el optimizador:** SGD [10⁻³, 10⁻¹]; Adam y AdamW
+   [10⁻⁴, 10⁻²]. Elimina la zona donde Adam y AdamW divergen.
+3. **Weight decay:** L2 en [10⁻⁸, 10⁻³] para `conv` y `recurrence`; desacoplado en
+   [10⁻⁵, 10⁻¹] para `attention`, que usa AdamW.
+4. **Dropout de la cabeza [0; 0,4]**, antes [0; 0,25], idéntico en las tres. El
+   dropout del mecanismo y el tamaño de lote no cambian.
+5. **Estudios nuevos `{variante}_f1_v2`.** Los estudios `conv` (AUC) y `conv_f1` se
+   conservan como registro, con sus registros de texto en `sweeps/registros/`.
+
+**Consecuencia sobre §5.4.** Los rangos comunes —los dos dropouts y el tamaño de
+lote— siguen siendo idénticos en las tres variantes, y el esfuerzo de ajuste
+también: 60 ensayos cada una. El learning rate y el weight decay ya no comparten
+rango, porque su escala depende del optimizador de cada variante; queda declarado
+como parte del diseño. La alternativa —un único rango de lr para las tres— obliga a
+Adam y AdamW a competir en la zona donde divergen, que es justo lo que se midió.
+
+**Consecuencia práctica:** la búsqueda de `conv` se rehace con este protocolo, 60
+ensayos y unas 20 h, antes de comparar variantes. El estudio `conv_f1` queda como
+referencia del protocolo anterior.
+
+**No se cambió** el podador ni se agregó aumento de datos; ambos siguen abiertos en
+§8.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -2068,6 +2124,9 @@ Actualizado al 11 de septiembre de 2026.
 - **Estudio `conv_f1` completo** (15-sep-2026): 60 ensayos, 19 completos y 41
   podados, 20,6 h de cómputo. Mejor F1 de validación 0,9657 (#0, Adam); los cuatro
   mejores empatan dentro del ruido. Ver §5.15.
+- **Protocolo de búsqueda revisado** (16-sep-2026): optimizador fijo por variante,
+  rangos de learning rate y weight decay según el optimizador, y dropout de la
+  cabeza hasta 0,4. Configuraciones verificadas. Ver §5.16.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -2118,13 +2177,17 @@ Actualizado al 11 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **Decidir la configuración de `conv` para el experimento final.** El mejor por
-  F1 es el #0, pero los cuatro primeros empatan dentro del ruido (§5.15).
-- **Decidir si se ajusta el podador antes de `attention` y `recurrence`.** Si
-  cambia, el protocolo deja de ser idéntico entre variantes y habría que repetir la
-  búsqueda de `conv` con el podador nuevo (§5.4).
-- **Búsqueda de `attention` y `recurrence`**, 60 ensayos cada una:
-  `python scripts/04_search.py --variante attention --ensayos 5`.
+- **Rehacer la búsqueda de `conv` con el protocolo de §5.16**, 60 ensayos:
+  `python scripts/04_search.py --variante conv --ensayos 5`, sobre el estudio
+  `conv_f1_v2`. Después, `attention` y `recurrence`, 60 ensayos cada una.
+- **Decidir la configuración de cada variante para el experimento final**, con las
+  búsquedas nuevas terminadas.
+- **Decidir si se ajusta el podador.** Corta contra la mediana de los ensayos
+  completos y reacciona a caídas de F1 de una sola época (§5.15). Si cambia, hay que
+  rehacer las búsquedas ya corridas.
+- **Decidir si se agrega aumento de datos** (ruido gaussiano y desplazamiento
+  circular, como NewWorlds) como regularización. Cambiaría el preprocesamiento de
+  las tres variantes.
 - **Medir en limpio el tiempo por época**, sin otro uso del equipo (§5.12).
 - **Verificar el vínculo TCE de los 88 KOIs de entregas anteriores a DR25**,
   comparando períodos contra el DVT; requiere el disco D: (§6.9).

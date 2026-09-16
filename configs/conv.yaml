@@ -2,9 +2,19 @@
 #
 # La profundidad NO se configura: la fija el campo receptivo necesario para
 # cubrir la vista, 8 bloques en la rama global y 5 en la local (§5.9). Tampoco
-# tiene grados de libertad propios en la búsqueda: solo varía el espacio común
-# de base.yaml, y C_mec queda en 130 en todos los ensayos.
+# tiene grados de libertad propios de arquitectura en la búsqueda: C_mec queda
+# en 130 en todos los ensayos.
 mecanismo:
   tipo: conv
   kernel: 3
   dropout: 0.0          # lo propone Optuna
+
+entrenamiento:
+  optimizador: sgd      # fijo (§5.16). Es el estándar de las redes convolucionales y
+                        # el más estable en la búsqueda anterior: 28 ensayos, 11
+                        # completos y ninguno divergido.
+
+busqueda:
+  espacio:              # propios de la variante: su escala depende del optimizador
+    lr:           {tipo: log, rango: [1.0e-3, 1.0e-1]}   # SGD rinde con lr alto
+    weight_decay: {tipo: log, rango: [1.0e-8, 1.0e-3]}   # L2 sobre el gradiente

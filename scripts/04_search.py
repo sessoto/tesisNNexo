@@ -23,9 +23,10 @@ Lo que implementa, de §5.12 y §5.15:
   - MedianPruner(n_startup_trials=5, n_warmup_steps=8), leído de base.yaml;
   - tope de `busqueda.ensayos` por variante: una tanda nunca lo supera. Cuentan
     los ensayos completos y los podados, no los fallidos;
-  - espacio condicional: un hiperparámetro con `si: {optimizador: [...]}` solo se
-    propone cuando se cumple la condición. Así AdamW tiene su propio rango de
-    weight decay (§5.15);
+  - el optimizador es fijo por variante (§5.16) y cada YAML declara el rango de
+    learning rate y de weight decay que le corresponde; los rangos comunes
+    —dropouts y tamaño de lote— son idénticos en las tres. El espacio admite
+    hiperparámetros condicionales (`si: {...}`), hoy sin uso;
   - C_mec no se busca: lo despeja budget.py dentro de cada ensayo.
 
 SEMILLA DEL MUESTREADOR. La fase aleatoria del muestreador depende de su

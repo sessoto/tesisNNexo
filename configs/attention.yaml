@@ -9,7 +9,14 @@ mecanismo:
   cabezales: 4          # lo propone Optuna
   dropout: 0.0          # lo propone Optuna
 
+entrenamiento:
+  optimizador: adamw    # fijo (§5.16). Es el estándar de los modelos de atención:
+                        # aplica el weight decay desacoplado (Loshchilov & Hutter, 2019).
+
 busqueda:
-  espacio:              # específico de esta variante, declarado como tal (§5.12)
-    n_capas:   {tipo: categorico, opciones: [1, 2, 3]}
-    cabezales: {tipo: categorico, opciones: [2, 4, 8]}
+  espacio:              # propios de la variante, declarados como tales (§5.12)
+    lr:           {tipo: log,        rango: [1.0e-4, 1.0e-2]}  # AdamW diverge sobre ~2e-2
+    weight_decay: {tipo: log,        rango: [1.0e-5, 1.0e-1]}  # desacoplado: necesita
+                                                               # valores mayores que L2
+    n_capas:      {tipo: categorico, opciones: [1, 2, 3]}
+    cabezales:    {tipo: categorico, opciones: [2, 4, 8]}

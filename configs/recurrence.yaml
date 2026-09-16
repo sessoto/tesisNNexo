@@ -10,6 +10,12 @@ mecanismo:
   n_capas: 1            # lo propone Optuna
   dropout: 0.0          # lo propone Optuna
 
+entrenamiento:
+  optimizador: adam     # fijo (§5.16). Es el optimizador de las referencias con
+                        # recurrencia: HC2025, Thomas et al. y NewWorlds.
+
 busqueda:
-  espacio:              # específico de esta variante, declarado como tal (§5.12)
-    n_capas: {tipo: categorico, opciones: [1, 2, 3]}
+  espacio:              # propios de la variante, declarados como tales (§5.12)
+    lr:           {tipo: log,        rango: [1.0e-4, 1.0e-2]}  # Adam diverge sobre ~2e-2
+    weight_decay: {tipo: log,        rango: [1.0e-8, 1.0e-3]}  # L2 sobre el gradiente
+    n_capas:      {tipo: categorico, opciones: [1, 2, 3]}

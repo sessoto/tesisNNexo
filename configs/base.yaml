@@ -7,8 +7,8 @@
 #  control experimental existió (CONTEXTO.md §7).
 #
 #  Protocolo confirmado el 11 de septiembre de 2026 (CONTEXTO.md §5.12, §5.14) y
-#  revisado el 14 de septiembre de 2026: F1 como métrica, validación cruzada de
-#  10 rondas con partición 70/20/10, optimizador en la búsqueda (§5.15).
+#  revisado el 14 de septiembre de 2026 (F1, validación cruzada de 10 rondas con
+#  partición 70/20/10) y el 16 (optimizador fijo por variante, §5.16).
 # ============================================================================
 
 datos:
@@ -45,10 +45,11 @@ cabeza:                 # §5.10
   dropout: 0.0          # lo propone Optuna
 
 entrenamiento:          # §5.14, §5.15
-  optimizador: adam           # lo propone Optuna: adam, adamw o sgd
+  optimizador: adam           # fijo por variante (§5.16): conv sgd, recurrence adam,
+                              # attention adamw. Cada YAML de variante lo declara.
   lr: 1.0e-3                  # lo propone Optuna
   weight_decay: 0.0           # lo propone Optuna
-  sgd:                        # fijos cuando Optuna elige sgd (§5.15)
+  sgd:                        # los usa conv, que entrena con SGD (§5.16)
     momentum: 0.9
     nesterov: true
   batch_size: 32              # lo propone Optuna
@@ -69,24 +70,21 @@ entrenamiento:          # §5.14, §5.15
 
 busqueda:               # §5.12, §5.15
   almacenamiento: sqlite:///sweeps/study.db
-  estudio: "{variante}_f1"    # el estudio "{variante}" optimizó AUC y queda como registro
+  estudio: "{variante}_f1_v2"  # protocolo de §5.16. Los estudios "{variante}" (AUC) y
+                               # "{variante}_f1" quedan como registro, no se borran.
   semilla: 0            # la misma en todos los ensayos, para que las diferencias
                         # reflejen los hiperparámetros y no la inicialización. La
                         # varianza entre semillas se mide en el experimento final.
   ensayos: 60           # por variante, idéntico en las tres
   aleatorios: 30        # ensayos al azar antes de que TPE se guíe por el historial
-  multivariado: true    # TPE aprende las combinaciones (el lr útil depende del optimizador)
+  multivariado: true    # TPE aprende las combinaciones de hiperparámetros, no cada una por separado
   pruner:
     n_startup_trials: 5
     n_warmup_steps: 8
-  espacio:              # común a las tres, rangos idénticos
-    lr:                 {tipo: log,        rango: [1.0e-4, 1.0e-1]}
-    optimizador:        {tipo: categorico, opciones: [adam, adamw, sgd]}
-    # El weight decay depende del optimizador: en adam y sgd actúa como L2 sobre el
-    # gradiente; en adamw se aplica desacoplado y necesita valores mayores para
-    # tener efecto (PyTorch trae 0,01 por defecto). Rango propio, declarado (§5.15).
-    weight_decay:       {tipo: log,        rango: [1.0e-8, 1.0e-3], si: {optimizador: [adam, sgd]}}
-    weight_decay_adamw: {tipo: log,        rango: [1.0e-5, 1.0e-1], si: {optimizador: [adamw]}}
-    dropout_cabeza:     {tipo: uniforme,   rango: [0.0, 0.25]}
+  # Espacio común a las tres, con rangos idénticos. El learning rate y el weight
+  # decay se declaran en cada variante, porque su escala depende del optimizador
+  # que le corresponde (§5.16); el resto es igual para todas.
+  espacio:
+    dropout_cabeza:     {tipo: uniforme,   rango: [0.0, 0.4]}
     dropout_mecanismo:  {tipo: uniforme,   rango: [0.0, 0.35]}
     batch_size:         {tipo: categorico, opciones: [16, 32, 64]}
