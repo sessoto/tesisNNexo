@@ -20,6 +20,15 @@ directamente; los valores tomados de la literatura están atribuidos.
 
 **Modalidad:** Proyecto Propio. **Entrega:** diciembre de 2026.
 
+**Autor:** Matías Fernández (matias.fernandeza@usm.cl). **Profesor guía:** Franco
+Jorquera. **Profesor correferente:** Dagoberto Cabrera.
+
+**Calendario de evaluación** (confirmado el 16 de septiembre de 2026, con la pauta
+de la asignatura): primer avance 23 al 25 de septiembre (10%); segundo avance 19 al
+23 de octubre (15%); tercer avance 23 al 26 de noviembre (25%); examen de título por
+coordinar con la comisión (50%). Cada avance contempla entrega escrita y presentación
+oral, y la calificación es individual.
+
 **Objetivo general**
 
 Comparar, bajo condiciones experimentales controladas, tres mecanismos de
