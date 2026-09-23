@@ -1,0 +1,108 @@
+estudio 'attention_f1_v2' en sqlite:///C:/Users/p_373/OneDrive/Escritorio/Projectos Mati/NewWorlds/tesisNNexo/sweeps/study.db
+  ensayos hechos: 20 de 60   esta tanda: 5   fase: al azar (los primeros 30 son al azar)   semilla del muestreador: 20
+  métrica: f1 de validación   ronda 1   épocas por ensayo: 30
+
+--- ensayo #20   dropout_cabeza=0.235   dropout_mecanismo=0.314   batch_size=16   lr=2.42e-03   weight_decay=3.27e-04   n_capas=2   cabezales=8
+  época   1/30  pérdida 0.6577  val 0.7008  F1 val 0.6675  AUC val 0.7736  lr 2.4e-03  (347 s)
+  época   2/30  pérdida 0.6724  val 0.6110  F1 val 0.7277  AUC val 0.8245  lr 2.4e-03  (352 s)
+  época   3/30  pérdida 0.6912  val 0.7288  F1 val 0.6730  AUC val 0.7118  lr 2.4e-03  (364 s)
+  época   4/30  pérdida 0.6888  val 0.9722  F1 val 0.6512  AUC val 0.7401  lr 2.4e-03  (357 s)
+  época   5/30  pérdida 0.7132  val 0.7514  F1 val 0.6469  AUC val 0.7544  lr 2.4e-03  (345 s)
+  época   6/30  pérdida 0.6973  val 1.3413  F1 val 0.6416  AUC val 0.7441  lr 2.4e-03  (329 s)
+  época   7/30  pérdida 0.6688  val 1.3375  F1 val 0.6492  AUC val 0.3528  lr 2.4e-03  (333 s)
+  época   8/30  pérdida 0.6676  val 1.7110  F1 val 0.6511  AUC val 0.7341  lr 2.4e-03  (329 s)
+  época   9/30  pérdida 0.6090  val 1.1274  F1 val 0.7298  AUC val 0.8127  lr 1.2e-03  (327 s)
+  época  10/30  pérdida 0.5783  val 0.8246  F1 val 0.6740  AUC val 0.7781  lr 1.2e-03  (326 s)
+  época  11/30  pérdida 0.5507  val 0.7043  F1 val 0.7210  AUC val 0.8426  lr 1.2e-03  (321 s)
+  época  12/30  pérdida 0.5347  val 1.2400  F1 val 0.7551  AUC val 0.8699  lr 1.2e-03  (322 s)
+  época  13/30  pérdida 0.5290  val 1.9572  F1 val 0.7031  AUC val 0.8290  lr 1.2e-03  (332 s)
+  época  14/30  pérdida 0.5123  val 1.3202  F1 val 0.7442  AUC val 0.8815  lr 1.2e-03  (330 s)
+  época  15/30  pérdida 0.5020  val 1.0551  F1 val 0.7726  AUC val 0.8749  lr 1.2e-03  (334 s)
+  época  16/30  pérdida 0.5048  val 0.8878  F1 val 0.7743  AUC val 0.8655  lr 1.2e-03  (337 s)
+  época  17/30  pérdida 0.4991  val 1.2854  F1 val 0.7580  AUC val 0.8500  lr 1.2e-03  (333 s)
+  época  18/30  pérdida 0.5216  val 0.8374  F1 val 0.7645  AUC val 0.8401  lr 1.2e-03  (336 s)
+  época  19/30  pérdida 0.5374  val 1.2882  F1 val 0.7622  AUC val 0.8361  lr 1.2e-03  (337 s)
+  época  20/30  pérdida 0.5120  val 1.5933  F1 val 0.7604  AUC val 0.8166  lr 1.2e-03  (333 s)
+
+--- ensayo #21   dropout_cabeza=0.340   dropout_mecanismo=0.271   batch_size=64   lr=3.01e-04   weight_decay=1.05e-04   n_capas=2   cabezales=4
+  época   1/30  pérdida 0.4546  val 0.2133  F1 val 0.9154  AUC val 0.9755  lr 3.0e-04  (166 s)
+  época   2/30  pérdida 0.2595  val 0.2454  F1 val 0.9079  AUC val 0.9836  lr 3.0e-04  (167 s)
+  época   3/30  pérdida 0.2193  val 0.1628  F1 val 0.9342  AUC val 0.9840  lr 3.0e-04  (166 s)
+  época   4/30  pérdida 0.2185  val 0.2015  F1 val 0.9211  AUC val 0.9876  lr 3.0e-04  (167 s)
+  época   5/30  pérdida 0.1998  val 0.1455  F1 val 0.9403  AUC val 0.9871  lr 3.0e-04  (166 s)
+  época   6/30  pérdida 0.1714  val 0.1412  F1 val 0.9433  AUC val 0.9894  lr 3.0e-04  (166 s)
+  época   7/30  pérdida 0.1530  val 0.1503  F1 val 0.9417  AUC val 0.9880  lr 3.0e-04  (166 s)
+  época   8/30  pérdida 0.1514  val 0.1649  F1 val 0.9336  AUC val 0.9824  lr 3.0e-04  (166 s)
+  época   9/30  pérdida 0.1450  val 0.2976  F1 val 0.9027  AUC val 0.9824  lr 3.0e-04  (166 s)
+  época  10/30  pérdida 0.1384  val 0.1748  F1 val 0.9414  AUC val 0.9835  lr 3.0e-04  (167 s)
+  época  11/30  pérdida 0.1145  val 0.1624  F1 val 0.9418  AUC val 0.9864  lr 3.0e-04  (166 s)
+  época  12/30  pérdida 0.1024  val 0.3138  F1 val 0.9097  AUC val 0.9840  lr 3.0e-04  (166 s)
+  época  13/30  pérdida 0.0851  val 0.1955  F1 val 0.9415  AUC val 0.9867  lr 1.5e-04  (166 s)
+  época  14/30  pérdida 0.0561  val 0.1884  F1 val 0.9512  AUC val 0.9858  lr 1.5e-04  (166 s)
+  época  15/30  pérdida 0.0513  val 0.2182  F1 val 0.9371  AUC val 0.9836  lr 1.5e-04  (167 s)
+  época  16/30  pérdida 0.0625  val 0.2483  F1 val 0.9298  AUC val 0.9847  lr 1.5e-04  (166 s)
+  época  17/30  pérdida 0.0431  val 0.1924  F1 val 0.9426  AUC val 0.9859  lr 1.5e-04  (167 s)
+  época  18/30  pérdida 0.0384  val 0.2411  F1 val 0.9443  AUC val 0.9827  lr 1.5e-04  (166 s)
+  época  19/30  pérdida 0.0483  val 0.2371  F1 val 0.9443  AUC val 0.9851  lr 1.5e-04  (166 s)
+  época  20/30  pérdida 0.0338  val 0.3190  F1 val 0.9268  AUC val 0.9845  lr 1.5e-04  (166 s)
+  época  21/30  pérdida 0.0287  val 0.2592  F1 val 0.9423  AUC val 0.9842  lr 7.5e-05  (167 s)
+  época  22/30  pérdida 0.0216  val 0.2853  F1 val 0.9363  AUC val 0.9846  lr 7.5e-05  (167 s)
+  época  23/30  pérdida 0.0178  val 0.2820  F1 val 0.9393  AUC val 0.9848  lr 7.5e-05  (166 s)
+  época  24/30  pérdida 0.0171  val 0.2996  F1 val 0.9357  AUC val 0.9853  lr 7.5e-05  (166 s)
+
+--- ensayo #22   dropout_cabeza=0.253   dropout_mecanismo=0.294   batch_size=64   lr=2.00e-03   weight_decay=1.19e-04   n_capas=2   cabezales=4
+  época   1/30  pérdida 0.4729  val 0.4810  F1 val 0.8243  AUC val 0.9513  lr 2.0e-03  (169 s)
+  época   2/30  pérdida 0.3299  val 0.4305  F1 val 0.8642  AUC val 0.9754  lr 2.0e-03  (171 s)
+  época   3/30  pérdida 0.3281  val 0.4291  F1 val 0.8438  AUC val 0.9568  lr 2.0e-03  (182 s)
+  época   4/30  pérdida 0.3507  val 0.5708  F1 val 0.7402  AUC val 0.8963  lr 2.0e-03  (182 s)
+  época   5/30  pérdida 0.3290  val 0.3857  F1 val 0.8590  AUC val 0.9507  lr 2.0e-03  (186 s)
+  época   6/30  pérdida 0.3399  val 0.5063  F1 val 0.8854  AUC val 0.9415  lr 2.0e-03  (208 s)
+  época   7/30  pérdida 0.3201  val 0.2788  F1 val 0.8943  AUC val 0.9596  lr 2.0e-03  (234 s)
+  época   8/30  pérdida 0.3424  val 0.3104  F1 val 0.8787  AUC val 0.9560  lr 2.0e-03  (237 s)
+  época   9/30  pérdida 0.3141  val 0.2956  F1 val 0.8844  AUC val 0.9543  lr 2.0e-03  (237 s)
+  época  10/30  pérdida 0.3144  val 0.6298  F1 val 0.8431  AUC val 0.9260  lr 2.0e-03  (253 s)
+  época  11/30  pérdida 0.3968  val 0.4677  F1 val 0.8423  AUC val 0.9338  lr 2.0e-03  (256 s)
+
+--- ensayo #23   dropout_cabeza=0.124   dropout_mecanismo=0.219   batch_size=16   lr=3.28e-04   weight_decay=2.13e-03   n_capas=3   cabezales=4
+  época   1/30  pérdida 0.3834  val 0.2245  F1 val 0.9153  AUC val 0.9769  lr 3.3e-04  (239 s)
+  época   2/30  pérdida 0.2683  val 0.3247  F1 val 0.8963  AUC val 0.9814  lr 3.3e-04  (244 s)
+  época   3/30  pérdida 0.2506  val 0.1587  F1 val 0.9434  AUC val 0.9840  lr 3.3e-04  (242 s)
+  época   4/30  pérdida 0.2376  val 0.1995  F1 val 0.9196  AUC val 0.9763  lr 3.3e-04  (242 s)
+  época   5/30  pérdida 0.2159  val 0.1820  F1 val 0.9313  AUC val 0.9799  lr 3.3e-04  (243 s)
+  época   6/30  pérdida 0.2036  val 0.2182  F1 val 0.9147  AUC val 0.9853  lr 3.3e-04  (243 s)
+  época   7/30  pérdida 0.2012  val 0.1670  F1 val 0.9469  AUC val 0.9846  lr 3.3e-04  (242 s)
+  época   8/30  pérdida 0.1841  val 0.1565  F1 val 0.9454  AUC val 0.9862  lr 3.3e-04  (241 s)
+  época   9/30  pérdida 0.1786  val 0.1790  F1 val 0.9397  AUC val 0.9860  lr 3.3e-04  (242 s)
+  época  10/30  pérdida 0.1701  val 0.1433  F1 val 0.9513  AUC val 0.9873  lr 3.3e-04  (241 s)
+  época  11/30  pérdida 0.1813  val 0.1549  F1 val 0.9437  AUC val 0.9863  lr 3.3e-04  (243 s)
+  época  12/30  pérdida 0.1710  val 0.1553  F1 val 0.9482  AUC val 0.9869  lr 3.3e-04  (243 s)
+  época  13/30  pérdida 0.1733  val 0.1773  F1 val 0.9358  AUC val 0.9862  lr 3.3e-04  (241 s)
+  época  14/30  pérdida 0.1423  val 0.1574  F1 val 0.9492  AUC val 0.9865  lr 3.3e-04  (242 s)
+  época  15/30  pérdida 0.1464  val 0.2565  F1 val 0.9157  AUC val 0.9826  lr 3.3e-04  (242 s)
+  época  16/30  pérdida 0.1411  val 0.1942  F1 val 0.9364  AUC val 0.9824  lr 3.3e-04  (243 s)
+  época  17/30  pérdida 0.1034  val 0.1881  F1 val 0.9511  AUC val 0.9870  lr 1.6e-04  (242 s)
+  época  18/30  pérdida 0.0931  val 0.1929  F1 val 0.9512  AUC val 0.9867  lr 1.6e-04  (246 s)
+  época  19/30  pérdida 0.0815  val 0.2455  F1 val 0.9368  AUC val 0.9839  lr 1.6e-04  (243 s)
+  época  20/30  pérdida 0.0842  val 0.2455  F1 val 0.9350  AUC val 0.9849  lr 1.6e-04  (243 s)
+
+--- ensayo #24   dropout_cabeza=0.311   dropout_mecanismo=0.281   batch_size=16   lr=1.96e-03   weight_decay=5.04e-04   n_capas=1   cabezales=8
+  época   1/30  pérdida 0.4910  val 0.2772  F1 val 0.8916  AUC val 0.9638  lr 2.0e-03  (172 s)
+  época   2/30  pérdida 0.3939  val 0.6284  F1 val 0.8258  AUC val 0.9606  lr 2.0e-03  (193 s)
+  época   3/30  pérdida 0.3937  val 0.3327  F1 val 0.8711  AUC val 0.9411  lr 2.0e-03  (191 s)
+  época   4/30  pérdida 0.3685  val 0.3487  F1 val 0.8919  AUC val 0.9703  lr 2.0e-03  (191 s)
+  época   5/30  pérdida 0.3614  val 0.3657  F1 val 0.8962  AUC val 0.9594  lr 2.0e-03  (187 s)
+  época   6/30  pérdida 0.3455  val 0.3255  F1 val 0.8934  AUC val 0.9710  lr 2.0e-03  (183 s)
+  época   7/30  pérdida 0.3472  val 0.4036  F1 val 0.8699  AUC val 0.9481  lr 2.0e-03  (180 s)
+  época   8/30  pérdida 0.3289  val 0.3755  F1 val 0.8645  AUC val 0.9585  lr 2.0e-03  (184 s)
+  época   9/30  pérdida 0.3370  val 0.3749  F1 val 0.8941  AUC val 0.9684  lr 2.0e-03  (205 s)
+
+=== tanda terminada en 326.5 min ===
+  #20   PRUNED    F1 0.7604  épocas 20  dropout_cabeza=0.235  dropout_mecanismo=0.314  batch_size=16  lr=2.42e-03  weight_decay=3.27e-04  n_capas=2  cabezales=8
+  #21   COMPLETE  F1 0.9512  épocas 24  dropout_cabeza=0.340  dropout_mecanismo=0.271  batch_size=64  lr=3.01e-04  weight_decay=1.05e-04  n_capas=2  cabezales=4
+  #22   PRUNED    F1 0.8423  épocas 11  dropout_cabeza=0.253  dropout_mecanismo=0.294  batch_size=64  lr=2.00e-03  weight_decay=1.19e-04  n_capas=2  cabezales=4
+  #23   COMPLETE  F1 0.9513  épocas 20  dropout_cabeza=0.124  dropout_mecanismo=0.219  batch_size=16  lr=3.28e-04  weight_decay=2.13e-03  n_capas=3  cabezales=4
+  #24   PRUNED    F1 0.8941  épocas 9   dropout_cabeza=0.311  dropout_mecanismo=0.281  batch_size=16  lr=1.96e-03  weight_decay=5.04e-04  n_capas=1  cabezales=8
+
+  estudio: 25 de 60 ensayos   COMPLETE 18   PRUNED 7
+  mejor hasta ahora: #19  F1 val 0.9577  (precisión 0.9630  recall 0.9525  AUC 0.9881)  época 14  C_mec 200
+    dropout_cabeza=0.078  dropout_mecanismo=0.239  batch_size=64  lr=7.72e-04  weight_decay=1.19e-04  n_capas=2  cabezales=2

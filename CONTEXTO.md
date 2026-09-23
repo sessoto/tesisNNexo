@@ -1470,6 +1470,75 @@ protocolo nuevo, así que las tres variantes corren con el mismo podador.
 **Alternativa descartada:** bajar el umbral al percentil 25. Ahorra lo mismo, pero
 sigue cortando ensayos que están mejorando, que es justo lo que se quería evitar.
 
+### 5.18 Resultado de las tres búsquedas — COMPLETO
+
+Las tres búsquedas con el protocolo de 5.16 y 5.17 corrieron encadenadas entre el
+16 y el 21 de septiembre de 2026, 60 ensayos cada una, sin intervención. Los
+estudios son `conv_f1_v2`, `attention_f1_v2` y `recurrence_f1_v2` en
+`sweeps/study.db`; los registros de texto están en `sweeps/registros/`.
+
+**Configuración ganadora de cada variante.** Es la que entra al experimento final.
+
+| | conv | attention | recurrence |
+|---|---:|---:|---:|
+| Ensayo | #31 | #54 | #53 |
+| Optimizador (fijo, 5.16) | SGD | AdamW | Adam |
+| learning rate | 0,033074 | 0,000330 | 0,001345 |
+| weight decay | 2,94e-7 | 1,15e-4 | 1,00e-6 |
+| Tamaño de lote | 16 | 16 | 64 |
+| Dropout de la cabeza | 0,0033 | 0,0456 | 0,0555 |
+| Dropout del mecanismo | 0,0573 | 0,2329 | 0,0025 |
+| Capas del mecanismo | — (8 bloques fijos) | 2 | 1 |
+| Cabezales | — | 2 | — |
+| C_mec | 130 | 200 | 141 |
+| Parámetros totales | 804.015 | 802.705 | 801.435 |
+
+**Métricas del ensayo ganador**, sobre la validación de la ronda 1 (1.164 muestras),
+en la época conservada:
+
+| | conv | attention | recurrence |
+|---|---:|---:|---:|
+| **F1** | **0,9688** | **0,9586** | **0,9687** |
+| Precisión | 0,9741 | 0,9434 | 0,9759 |
+| Recall | 0,9634 | 0,9744 | 0,9616 |
+| AUC-ROC | 0,9916 | 0,9887 | 0,9905 |
+| Exactitud | 0,9708 | 0,9605 | 0,9708 |
+| Época conservada | 25 | 20 | 20 |
+
+**Costo de cada búsqueda.**
+
+| | conv | attention | recurrence |
+|---|---:|---:|---:|
+| Completos / podados | 45 / 15 | 44 / 16 | 42 / 18 |
+| Segundos por época | 92 | 188 | 40 |
+| Minutos por ensayo | 37 | 61 | 16 |
+| Horas del estudio | 37,0 | 61,3 | 16,1 |
+| Ventana | 16-09 05:50 a 17-09 18:53 | 17-09 18:53 a 20-09 08:14 | 20-09 08:14 a 21-09 00:24 |
+
+Total: **114,4 h** de cómputo. El podador dejó pasar entre el 70% y el 75% de los
+ensayos en las tres, frente al 32% que dejaba pasar `conv_f1` con la política
+anterior: el ajuste de 5.17 hizo lo que se esperaba.
+
+**Aporte de la fase guiada.** En las tres variantes el mejor ensayo apareció entre
+los 30 guiados, no entre los 30 al azar:
+
+| | mejor al azar | mejor guiado | diferencia |
+|---|---:|---:|---:|
+| conv | 0,9641 | 0,9688 | +0,0047 |
+| attention | 0,9577 | 0,9586 | +0,0009 |
+| recurrence | 0,9653 | 0,9687 | +0,0034 |
+
+**Dispersión del top 5.** El rango entre el primero y el quinto mejor ensayo es de
+0,0044 en conv, 0,0035 en attention y 0,0046 en recurrence. Sobre 1.164 muestras
+de validación, esas diferencias equivalen a unos pocos aciertos, de modo que dentro
+de cada variante la elección del ganador no está firmemente separada de sus
+seguidores. Esto no afecta la comparación entre variantes, que se decide en el
+experimento final con 10 rondas y 5 semillas.
+
+**Estado.** Los tres estudios quedan cerrados así. Queda pendiente revisar más
+adelante si se puede mejorar el rendimiento de las tres, por decisión del 22 de
+septiembre de 2026.
+
 ## 6. Los datos
 
 ### 6.1 Qué son DV y DVT
@@ -2196,6 +2265,12 @@ Actualizado al 11 de septiembre de 2026.
   cabeza hasta 0,4. Configuraciones verificadas. Ver §5.16.
 - **Podador ajustado** (16-sep-2026): mediana envuelta en paciencia 3, verificado
   con ensayos sintéticos. Ver §5.17.
+- **Las tres búsquedas completas** (21-sep-2026): `conv_f1_v2`, `attention_f1_v2` y
+  `recurrence_f1_v2`, 60 ensayos cada una, encadenadas y sin intervención, 114,4 h
+  de cómputo. Mejor F1 de validación: conv 0,9688 (#31), recurrence 0,9687 (#53),
+  attention 0,9586 (#54). En las tres el ganador salió de la fase guiada. Los
+  estudios quedan cerrados así; más adelante se revisará si se puede mejorar el
+  rendimiento de las tres. Ver §5.18.
 - **`src/tesisnnexo/models/` — las tres variantes se instancian y corren.**
   `blocks.py` (los tres mecanismos y el bloque dilatado residual),
   `backbone.py` (la extracción compartida) y `build.py` (el ensamblado desde la
@@ -2246,11 +2321,11 @@ Actualizado al 11 de septiembre de 2026.
   y contra el campo receptivo, en un solo reporte. `budget.py` y `receptive.py`
   ya están.
 - **Decidir la inicialización del sesgo de la puerta de olvido del LSTM** (§5.13).
-- **Rehacer la búsqueda de `conv` con el protocolo de §5.16**, 60 ensayos:
-  `python scripts/04_search.py --variante conv --ensayos 5`, sobre el estudio
-  `conv_f1_v2`. Después, `attention` y `recurrence`, 60 ensayos cada una.
-- **Decidir la configuración de cada variante para el experimento final**, con las
-  búsquedas nuevas terminadas.
+- **Confirmar la configuración de cada variante para el experimento final.** Las
+  tres búsquedas terminaron y sus ganadores están en §5.18; falta declararlos como
+  la configuración con la que se corren las 150 corridas.
+- **`scripts/03_run_all.py`** — el experimento final: 3 variantes x 10 rondas x 5
+  semillas, 50 épocas, con la configuración ganadora de cada una.
 
 - **Decidir si se agrega aumento de datos** (ruido gaussiano y desplazamiento
   circular, como NewWorlds) como regularización. Cambiaría el preprocesamiento de
@@ -2266,8 +2341,9 @@ Actualizado al 11 de septiembre de 2026.
 
 **Pendiente posterior**
 
-- Búsqueda de `attention` y `recurrence` en `sweeps/study.db`.
 - Entrenamiento con múltiples semillas y análisis.
+- **Revisar si se puede mejorar el rendimiento de las tres variantes**, decidido el
+  22 de septiembre de 2026: los estudios quedan como están por ahora.
 
 ---
 
